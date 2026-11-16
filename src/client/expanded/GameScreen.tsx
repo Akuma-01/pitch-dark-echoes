@@ -6,6 +6,8 @@ import { drawMaze } from '../game/GameCanvas';
 import { GameController } from '../game/GameController';
 import { movementKey } from '../game/keyboard';
 import { reportReady } from '../telemetry/ready';
+import { AudioEngine } from '../audio/AudioEngine';
+import { usePreferences } from '../game/usePreferences';
 
 export function GameScreen() {
   const [controller] = useState(
@@ -15,30 +17,76 @@ export function GameScreen() {
     controller.subscribe,
     controller.getSnapshot
   );
+  const preferences = usePreferences();
+  const audio = useRef<AudioEngine | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const screen = useRef<HTMLElement>(null);
   const resultHeading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    const element = canvas.current;
-    if (!element) return;
-    const render = () =>
-      drawMaze(element, controller.maze, controller.getSnapshot());
-    const observer = new ResizeObserver(render);
-    observer.observe(element);
-    const unsubscribe = controller.subscribe(render);
-    render();
+    const engine = new AudioEngine();
+    audio.current = engine;
+    const hide = () => {
+      if (document.hidden) engine.silence();
+    };
+    document.addEventListener('visibilitychange', hide);
     screen.current?.focus({ preventScroll: true });
     reportReady();
     return () => {
+      document.removeEventListener('visibilitychange', hide);
+      engine.dispose();
+      audio.current = null;
+    };
+  }, []);
+  useEffect(() => {
+    audio.current?.setMuted(preferences.muted);
+  }, [preferences.muted]);
+  useEffect(() => {
+    const element = canvas.current;
+    if (!element) return;
+    let frame = 0;
+    const schedule = () => {
+      if (!frame && !document.hidden) frame = requestAnimationFrame(render);
+    };
+    const render = () => {
+      frame = 0;
+      const now = performance.now();
+      controller.advance(now);
+      drawMaze(
+        element,
+        controller.maze,
+        controller.getSnapshot(),
+        now,
+        preferences.reducedMotion
+      );
+      if (controller.getSnapshot().pulses.length) schedule();
+    };
+    const visibility = () => {
+      if (document.hidden) {
+        cancelAnimationFrame(frame);
+        frame = 0;
+      } else schedule();
+    };
+    const observer = new ResizeObserver(schedule);
+    observer.observe(element);
+    const unsubscribe = controller.subscribe(schedule);
+    document.addEventListener('visibilitychange', visibility);
+    render();
+    return () => {
       observer.disconnect();
       unsubscribe();
+      cancelAnimationFrame(frame);
+      document.removeEventListener('visibilitychange', visibility);
     };
-  }, [controller]);
+  }, [controller, preferences.reducedMotion]);
   useEffect(() => {
     if (snapshot.phase === 'won')
       resultHeading.current?.focus({ preventScroll: true });
   }, [snapshot.phase]);
+  function sendEcho() {
+    if (controller.sendEcho()) void audio.current?.ping();
+  }
   function restart() {
+    audio.current?.silence();
     controller.reset();
     screen.current?.focus({ preventScroll: true });
   }
@@ -54,6 +102,18 @@ export function GameScreen() {
           Boolean(
             target.closest('input, textarea, select, [contenteditable="true"]')
           );
+        if (
+          !editing &&
+          event.key === ' ' &&
+          !event.altKey &&
+          !event.ctrlKey &&
+          !event.metaKey &&
+          !(target instanceof HTMLElement && target.closest('button'))
+        ) {
+          event.preventDefault();
+          if (!event.repeat) sendEcho();
+          return;
+        }
         const direction = movementKey(event.nativeEvent, editing);
         if (direction) {
           event.preventDefault();
@@ -116,7 +176,7 @@ export function GameScreen() {
               aria-atomic="true"
               data-feedback={snapshot.feedback}
             >
-              <span key={snapshot.attempts}>
+              <span key={`${snapshot.attempts}:${snapshot.pulseCount}`}>
                 {copy[snapshot.feedback]}
                 <span className="sr-only">
                   {' '}
@@ -125,7 +185,7 @@ export function GameScreen() {
               </span>
             </p>
             <span className="muted small">
-              {copy.steps} {snapshot.steps}
+              {copy.echoes} {snapshot.pulseCount}
             </span>
           </div>
           {snapshot.phase === 'won' ? (
@@ -140,13 +200,46 @@ export function GameScreen() {
             </section>
           ) : (
             <div className="control-row">
-              <div className="control-help">
-                <p>{copy.controls}</p>
-                <p>{copy.touchControls}</p>
+              <div className="sonar-controls">
+                <button className="primary echo-button" onClick={sendEcho}>
+                  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <circle cx="12" cy="12" r="3" fill="currentColor" />
+                    <path
+                      d="M12 3a9 9 0 0 1 9 9M12 21a9 9 0 0 1-9-9"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                    />
+                  </svg>
+                  {copy.sendEcho}
+                </button>
+                <p className="small muted">
+                  {snapshot.pulseCount === 0
+                    ? copy.echoHint
+                    : snapshot.expanding
+                      ? copy.slowed
+                      : copy.echoHelp}
+                </p>
               </div>
               <MovementPad onMove={(direction) => controller.move(direction)} />
             </div>
           )}
+          <div className="preferences">
+            <button
+              aria-pressed={preferences.muted}
+              onClick={() => {
+                audio.current?.setMuted(!preferences.muted);
+                preferences.toggleMuted();
+              }}
+            >
+              {copy.mute}
+            </button>
+            <button
+              aria-pressed={preferences.reducedMotion}
+              onClick={preferences.toggleMotion}
+            >
+              {copy.reduceMotion}
+            </button>
+          </div>
           <p className="small muted">{copy.prototypeNote}</p>
         </div>
       </div>

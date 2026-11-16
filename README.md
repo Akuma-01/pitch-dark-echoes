@@ -9,10 +9,12 @@ so they can later be replayed on the server.
 
 ## Current milestone
 
-Phase 1 implements a **fixed, visible movement prototype**: an inline entry
-screen, an expanded maze, keyboard and touch controls, collision feedback,
-restart, and exit detection. It does not issue ranked attempts, save results,
-generate daily mazes, send sonar, or collect community activity yet.
+Phase 2 implements a **fixed dark maze with sonar**: send an echo to reveal
+nearby walls, move while it expands, and reach the amber exit. Keyboard/touch
+controls, temporary reveal fading, mute, reduced motion, and restart work locally.
+It does not issue ranked attempts, save results, generate daily mazes, permanently
+imprint walls, or collect community activity yet. Mirror behavior is covered by
+an offline prototype; the playable fixture has no mirrors until Phase 3.
 
 The owner has registered `pitch-dark-echoes` and installed version `v0.0.1.2`
 for playtesting in `r/pitch_dark_echoes_dev`. Local development still works
@@ -31,9 +33,17 @@ npm run dev:local
 ```
 
 Open **http://127.0.0.1:5173/** and select **Enter the maze**. Use arrow keys,
-WASD, or the direction buttons. Each press attempts one cell move. The cyan
-diamond is you; the amber doorway is the exit. A 150 ms cooldown prevents
-input bursts. Restart clears this local prototype run.
+WASD, or the direction buttons to move the cyan diamond to the amber doorway.
+Press **Send echo** (or Space when a control is not focused) to see nearby walls.
+Echoes are unlimited, with a 300 ms interval between activations. Movement uses
+150 ms between steps normally, and 273 ms while any echo expands (55% speed,
+never stacked). Walls appear when reached, hold for 1.4 seconds, then fade for
+0.7 seconds. Restart clears all local pulses and movement state.
+
+**Mute sound** and **Reduce motion** persist between visits. Reduced motion
+initially follows your system preference and replaces ring/fade animation with
+steady reveals using the same arrival and expiry times. The audio context starts
+only after a user-triggered echo; audio failures never block play.
 
 The local Vite configuration serves an explicit prototype bootstrap response,
 turns expansion into navigation, and drops telemetry. It performs no Reddit
@@ -83,9 +93,12 @@ No global maze secret is needed for this fixed prototype; that belongs to Phase 
 
 ## Decisions and limits
 
-The visible maze makes movement and wall topology inspectable before Phase 2
-adds darkness and sonar. The inline screen contains no maze geometry. No fake
-leaderboard or community data is used. The visual contract is in
+The cardinal sonar model checks corridor sides and stops at solid walls; it
+does not bend around ordinary corners. Its shared trace uses integer steps,
+independent of Canvas animation. Flat-wall reflection retraces a narrow corridor
+in the offline experiment; mirror-cell turns reveal otherwise hidden geometry,
+so they are the proposed Phase 3 direction. The inline screen contains no maze
+geometry. No fake leaderboard or community data is used. The visual contract is in
 [docs/IDENTITY.md](docs/IDENTITY.md).
 
 Client-side exit detection is only prototype feedback. It is not a trusted

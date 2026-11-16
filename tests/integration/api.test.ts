@@ -37,7 +37,7 @@ describe('Phase 1 endpoints', () => {
   it('bootstrap is spoiler-safe and does not fabricate community activity', async () => {
     const response = await app.request('/api/bootstrap');
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ mode: 'movement-prototype' });
+    expect(await response.json()).toEqual({ mode: 'sonar-prototype' });
   });
   it('requires a moderator even for a direct request with spoofed identity', async () => {
     mocks.moderators.mockResolvedValue([]);
@@ -62,7 +62,7 @@ describe('Phase 1 endpoints', () => {
     });
     expect(response.status).toBe(200);
     expect(mocks.createPost).toHaveBeenCalledWith({
-      title: 'Pitch Dark: Echoes — movement prototype',
+      title: 'Pitch Dark: Echoes — sonar prototype',
       entry: 'default',
     });
     expect(await response.json()).toEqual({

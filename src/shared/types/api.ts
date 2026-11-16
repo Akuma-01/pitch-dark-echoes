@@ -1,1 +1,1 @@
-export type BootstrapResponse = { mode: 'movement-prototype' };
+export type BootstrapResponse = { mode: 'sonar-prototype' };

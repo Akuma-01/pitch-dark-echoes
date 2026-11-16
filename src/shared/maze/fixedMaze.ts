@@ -99,6 +99,7 @@ export function createFixedMaze(): MazeDefinition {
     start: { x: 0, y: 0 },
     exit: { x: 5, y: 5 },
     walls,
+    mirrorCells: {},
     cellEdges,
   };
 }

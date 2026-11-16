@@ -32,4 +32,6 @@
   --feedback-duration: 120ms;
   --transition-duration: 240ms;
   --ease: cubic-bezier(0.2, 0, 0, 1);
+  --echo-ring-opacity: 0.45;
+  --echo-ring-width: 1.5;
 }

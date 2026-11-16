@@ -9,6 +9,7 @@ export type MazeDefinition = Readonly<{
   start: CellPosition;
   exit: CellPosition;
   walls: Readonly<Record<string, WallSegment>>;
+  mirrorCells: Readonly<Record<string, '/' | '\\'>>;
   cellEdges: Readonly<
     Record<string, Readonly<Record<Direction, string | null>>>
   >;

@@ -148,7 +148,7 @@ h2 {
   justify-items: center;
 }
 .board-area {
-  width: min(100%, 430px, calc(100dvh - 350px));
+  width: min(100%, 430px, calc(100dvh - 400px));
   min-width: 160px;
 }
 .legend {
@@ -204,13 +204,33 @@ h2 {
   justify-content: space-between;
   gap: var(--s3);
 }
-.control-help {
+.sonar-controls {
+  display: grid;
+  gap: var(--s2);
   max-width: 150px;
-  color: var(--muted);
-  font-size: var(--text-xs);
 }
-.control-help p + p {
-  margin-top: var(--s2);
+.echo-button {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s2);
+}
+.echo-button svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+.preferences {
+  display: flex;
+  gap: var(--s2);
+}
+.preferences button {
+  font-size: var(--text-xs);
+  padding: var(--s2);
+}
+.preferences button[aria-pressed='true'] {
+  color: var(--ink);
+  background: var(--phosphor);
 }
 .dpad {
   display: grid;
@@ -292,18 +312,18 @@ h2 {
 }
 @media (max-height: 540px) and (min-width: 480px) {
   .game-content {
-    grid-template-columns: minmax(160px, 1fr) 180px;
+    grid-template-columns: minmax(160px, 1fr) minmax(260px, 320px);
     align-items: center;
   }
   .board-area {
     width: min(100%, calc(100dvh - 132px));
   }
-  .control-row {
-    flex-direction: column;
-    align-items: start;
+  .game-panel {
+    gap: var(--s2);
   }
-  .control-help p + p {
-    display: none;
+  .control-row {
+    flex-direction: row;
+    align-items: center;
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -6,17 +6,17 @@ surrounding controls stay quiet and practical.
 
 ## Tokens
 
-| Token     | Value     | Role                                                           |
-| --------- | --------- | -------------------------------------------------------------- |
-| ink       | `#080F12` | Screen and Canvas background                                   |
-| panel     | `#122126` | Controls and instrument surface                                |
-| text      | `#E3F0EC` | Primary text                                                   |
-| muted     | `#A7BEBB` | Instructions and supporting text                               |
-| phosphor  | `#75E3E1` | Player, focus, primary action, future temporary reveal         |
-| imprint   | `#689E9A` | Visible prototype walls, future permanent walls and boundaries |
-| amber     | `#F3C477` | Exit and collision text                                        |
-| community | `#9AD8AD` | Reserved for verified community discoveries                    |
-| mirror    | `#B8CDDF` | Reserved patterned reflective surfaces                         |
+| Token     | Value     | Role                                              |
+| --------- | --------- | ------------------------------------------------- |
+| ink       | `#080F12` | Screen and Canvas background                      |
+| panel     | `#122126` | Controls and instrument surface                   |
+| text      | `#E3F0EC` | Primary text                                      |
+| muted     | `#A7BEBB` | Instructions and supporting text                  |
+| phosphor  | `#75E3E1` | Player, focus, primary action, temporary reveal   |
+| imprint   | `#689E9A` | Reserved for permanent imprints and UI boundaries |
+| amber     | `#F3C477` | Exit and collision text                           |
+| community | `#9AD8AD` | Reserved for verified community discoveries       |
+| mirror    | `#B8CDDF` | Reserved patterned reflective surfaces            |
 
 Text uses text/muted/phosphor/amber on ink or panel; primary buttons use ink on
 phosphor. Walls and control boundaries use imprint. Never communicate state
@@ -54,15 +54,26 @@ Community empty state          Instructions   direction pad
 
 ## Motion, sound, and voice
 
-Phase 1 is deliberately still: draw only on input or resize, no looping glow,
-screen shake, or idle animation. Motion tokens for later phases: 120 ms feedback,
-240 ms transition, easing `cubic-bezier(0.2, 0, 0, 1)`; reduced motion resolves
-transitions immediately. Sonar propagation and phosphor fade need separately
-tuned Phase 2 timings, not CSS effects added now.
+Phase 2 adds only action-driven sonar motion. An anchored, clipped cyan ring
+expands over 720 ms (6 cells × 120 ms); it is cosmetic and cannot reveal walls.
+Wall arrivals come from integer trace steps. Hold each reached wall for 1400 ms,
+then fade over 700 ms. Ring opacity is `--echo-ring-opacity: 0.45` and stroke is
+`--echo-ring-width: 1.5` CSS pixels. No glow, screen shake, idle animation, or
+collision-driven wall flash. The Send echo control uses the game's broken-ring
+mark; mute and reduced motion use labelled, pressed-state buttons.
 
-Sound will be synthesized: a dry ping, a soft wall tick, and a distinct exit
-chime, after explicit interaction. Phase 1 is silent. All information remains
-visible without sound.
+Reduced motion hides the expanding ring and holds walls steadily until their
+normal expiry. It changes no arrival times, movement penalties, or discoveries.
+Follow the operating-system preference until the player chooses an override;
+persist that override and mute locally, with graceful fallback if storage fails.
+Other motion tokens remain 120 ms feedback, 240 ms transition and
+`cubic-bezier(0.2, 0, 0, 1)` for later UI work.
+
+Sound is a dry synthesized sine ping: 660 Hz to 220 Hz over 180 ms, with an 8 ms
+attack and low gain. Create/resume audio only after an accepted echo action.
+Muting, leaving the visible page, restarting, and unmounting silence active or
+pending audio. Phase 2 has no reflection tone or completion chime. All information
+remains visible without sound. Tuning values live in `gameConfig.ts`.
 
 Voice is short and operator-like: “Passage clear.”, “Wall. Try another direction.”,
 “You’re out.” Errors explain the next action. Loading, connection failure, empty

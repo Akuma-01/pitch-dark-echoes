@@ -19,7 +19,7 @@ export function useBootstrap() {
         if (
           !data ||
           typeof data !== 'object' ||
-          (data as BootstrapResponse).mode !== 'movement-prototype'
+          (data as BootstrapResponse).mode !== 'sonar-prototype'
         ) {
           throw new Error('unsupported bootstrap');
         }

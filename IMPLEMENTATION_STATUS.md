@@ -1,5 +1,114 @@
 # Implementation status
 
+## Phase 2 — Sonar and temporary reveal
+
+Local milestone implemented on 2026-11-16. **Stopped at the Phase 2 review gate.**
+Continued local work under the owner's authorization; outstanding Phase 1 live
+Reddit checks remain pending, not silently marked passed. No upload, publish,
+staging, or commit was performed. Owner-reported installed version remains
+`v0.0.1.2`; this local sonar milestone is not claimed to be deployed.
+
+### Implemented and acceptance evidence
+
+- Pure shared cardinal grid tracing, in fixed N/E/S/W order, with integer steps,
+  side-edge checks, solid-wall occlusion, canonical wall deduplication, nearest
+  arrivals, range limits, and a per-trace visited guard. No Canvas/browser/SDK
+  imports or random numbers in the shared sonar module.
+- Unlimited per-run echoes with a 300 ms activation interval. Each pulse stores
+  its activation cell; moving never changes that origin. Old visual events are
+  pruned, so unlimited total pulses do not retain unlimited history.
+- Dark initial board. Only simulated wall-hit arrivals reveal walls. Collisions
+  supply text feedback and never add wall geometry. The cosmetic expanding ring
+  does not decide visibility or propagate discoveries through a wall.
+- Six-cell range, 120 ms per arrival step, 1400 ms full visibility, 700 ms fade.
+  Active echoes share one 55% movement multiplier (150 ms normal cooldown,
+  integer-ceiled 273 ms during expansion). Overlapping echoes never stack speed
+  penalties. Later pulses refresh reached walls without making permanent imprints.
+- Send echo button, Space shortcut, pulse count, first-echo contextual hint,
+  and slowdown feedback. Key repeats do not generate extra echoes; Space on a
+  focused button retains native button activation.
+- Synthesized user-triggered ping, persisted mute, and persisted reduced-motion
+  override. Reduced motion initially follows the OS, removes the ring and fade,
+  and keeps arrival/expiry times unchanged. Audio is lazy and optional; mute,
+  restart, hidden documents, unmount, and pending resume cancellation are handled.
+- Canvas animation is scheduled while pulses exist and stops when hidden/idle.
+  React gets action and lifecycle-boundary updates, not per-frame fade updates.
+- Updated copy, tokens, identity notes, prototype bootstrap label, local adapter,
+  and moderator post title. No new dependency or SDK upgrade. Journeys remains
+  disabled in both application config and Devvit permissions.
+
+### Reflection experiment and Phase 3 recommendation
+
+`tests/unit/reflectionPrototype.test.ts` contains an offline, one-bounce flat-wall
+candidate on a three-cell corridor. Its return path discovers no walls beyond
+those already reached by the direct pulse. This is evidence for that grid setup,
+not a general claim about arbitrary reflection geometry.
+
+The shared tracer also supports the specified mirror-cell mapping for prototype
+fixtures. Tests verify all eight turns, remaining range, one turn per trace,
+termination, and hidden-edge discovery: from `(0,1)`, a `/` mirror at `(1,1)`
+reveals `H:1:0` at step 2, while the ordinary straight trace does not. Range 1
+cannot reveal that edge. Recommend **45-degree mirror cells in Phase 3**.
+
+The playable fixed maze has an empty `mirrorCells` map. Final mirror visuals,
+reflection tone, and Echo Imprint are deliberately deferred to Phase 3. No
+permanent-wall output is fabricated in this phase's sonar result.
+
+### Checks and manual walkthrough
+
+| Check | Result |
+| --- | --- |
+| `npm run test:types` | Pass |
+| `npm run lint` | Pass |
+| `npm run test:unit` | Pass: 50 tests in 9 files |
+| `npm run build` | Pass: client and Devvit server |
+| Installed SDK config schema | Pass |
+| Local Chromium interaction/viewport checks | Pass |
+| Compiled-client Chromium smoke | Pass with explicit bootstrap test response |
+| Live Reddit / mobile-device audio | Pending owner playtest |
+
+Added behavioral coverage for corridor/junction/dead-end occlusion, deterministic
+integer hits, invalid trace inputs, mirrors, arrival/fade/expiry, overlap,
+movement slowdown, anchored pulses, bounded memory, no per-frame notifications,
+post-exit rejection, audio gating/cancellation, and denied preference storage.
+
+Browser checks cover inline fit at 320/375/430 px with 320 px height; expanded
+fit at 320×568, 375×667, 430×932, 1024×768, and 667×375. Verified no initial walls,
+collision privacy, arrival and full fade back to the initial Canvas pixels,
+user-action audio, mute after reload, reduced motion after reload and from OS,
+held-Space suppression, overlapping pulses, reset, exit, and no page errors.
+Short landscape overflow found on the first pass was fixed and rechecked.
+Compiled-client checks additionally confirm no Journeys requests while disabled.
+Temporary Playwright scripts and screenshots remain in `/tmp/pitch-dark-*`;
+they are local validation artifacts, not committed browser infrastructure.
+
+Try `npm run dev:local`: enter, send an echo, move while it expands, wait for
+walls to disappear, resend from another cell, toggle mute/motion, reload, and
+reach the exit. Repeat in the existing Reddit playtest after choosing to upload.
+Review whether the cardinal model feels readable and useful before Phase 3.
+
+### Files and remaining limits
+
+- Shared: `sonar/traceSonar.ts`, maze types/fixture, game config, copy/API label.
+- Client: controller, visibility scheduler, Canvas, game screen, preferences,
+  audio engine, styles/tokens, and bootstrap label.
+- Integration: server bootstrap, local adapter, menu description and API tests.
+- Tests: maze fixture helper and sonar, lifecycle, reflection, audio, preference suites.
+- Documentation: README, identity, and this report.
+
+No ranked validation, daily generation, imprints, community data, or deployed
+sonar is claimed. General mobile audio behavior and real Reddit rendering still
+need manual verification. Mute/motion remain usable for a visit when browser
+storage is unavailable. Existing dependency audit findings are unchanged.
+Web Audio resume and media-query handling were checked against
+[MDN AudioContext.resume](https://developer.mozilla.org/en-US/docs/Web/API/AudioContext/resume)
+and [MDN matchMedia](https://developer.mozilla.org/en-US/docs/Web/API/Window/matchMedia).
+
+Next milestone after review: **Phase 3 — Echo Imprint and final mirror mechanic**.
+Suggested commit: `feat: add deterministic sonar and temporary wall reveals`
+
+---
+
 ## Phase 1 — Devvit skeleton and movement foundation
 
 Local implementation complete on 2026-11-16. **Local milestone ready for review;

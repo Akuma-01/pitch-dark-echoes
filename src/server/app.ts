@@ -9,7 +9,7 @@ import { telemetryConfig } from '../shared/config/telemetryConfig';
 export const app = new Hono();
 
 app.get('/api/bootstrap', (c) =>
-  c.json<BootstrapResponse>({ mode: 'movement-prototype' })
+  c.json<BootstrapResponse>({ mode: 'sonar-prototype' })
 );
 
 app.post('/internal/menu/post-create', async (c) => {

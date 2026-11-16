@@ -1,5 +1,17 @@
 export const gameConfig = {
   moveCooldownMs: 150,
+  sonarRangeCells: 6,
+  sonarStepMs: 120,
+  sonarCooldownMs: 300,
+  sonarMovementPercent: 55,
+  revealHoldMs: 1400,
+  revealFadeMs: 700,
+  pingFrequencyHz: 660,
+  pingEndFrequencyHz: 220,
+  pingDurationMs: 180,
+  pingAttackMs: 8,
+  pingGain: 0.08,
+  pingEndGain: 0.001,
   prototypeWidth: 6,
   prototypeHeight: 6,
 } as const;

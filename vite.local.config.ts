@@ -29,7 +29,7 @@ export default defineConfig({
           const data:
             | BootstrapResponse
             | { receipt: { status: string; message: string } } = bootstrap
-            ? { mode: 'movement-prototype' }
+            ? { mode: 'sonar-prototype' }
             : {
                 receipt: {
                   status: 'JOURNEY_RECEIPT_DROPPED',

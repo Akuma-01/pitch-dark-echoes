@@ -1,0 +1,12 @@
+AGENTS.md
+ARCHITECTURE.md
+**/AGENTS.md
+**/ARCHITECTURE.md
+*:Zone.Identifier
+node_modules/
+dist/
+coverage/
+package-lock.json
+.agents/
+.codex/
+.aws/

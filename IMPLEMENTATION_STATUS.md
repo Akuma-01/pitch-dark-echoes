@@ -1,5 +1,162 @@
 # Implementation status
 
+## Phase 1 — Devvit skeleton and movement foundation
+
+Local implementation complete on 2026-11-16. **Local milestone ready for review;
+full Phase 1 acceptance is pending live Reddit verification.** Stop here per
+owner request to deliver one committable milestone. No Phase 2 work started.
+
+Owner update: registered app `pitch-dark-echoes`, test subreddit
+`r/pitch_dark_echoes_dev`, successfully uploaded and installed version `v0.0.1.2`.
+[Playtest](https://www.reddit.com/r/pitch_dark_echoes_dev/?playtest=pitch-dark-echoes).
+This installation is owner-reported; live gameplay has not been independently
+verified. Journeys access has not been requested. This follow-up makes no upload,
+publication, post creation, staging, or commit and starts no new gameplay phase.
+
+Small same-commit follow-up: Journeys is disabled by default in
+`src/shared/config/telemetryConfig.ts` and `devvit.json`. Both the client helper
+and server endpoint skip SDK calls while disabled. After approval, enable both
+settings and rebuild/upload. Added disabled/enabled/error-path tests.
+
+### Implemented
+
+- Adapted the official Reddit React scaffold at
+  `97a03bbe8ebf84b79e2e4fc1a3f84cb17aab8bd9`, preserving its license,
+  Hono server adapter, TypeScript project references, and Devvit Vite build.
+- Pinned Devvit Web/start/CLI/analytics to **0.15.3**. Retained template runtime
+  dependencies and added Vitest **4.1.12** and the analytics SDK. No engine,
+  state, animation, or component library was added.
+- Inline and expanded HTML entries, deliberate Play-to-expand handler,
+  moderator-checked custom-post creation, and spoiler-safe prototype bootstrap.
+- Hand-authored 6×6 visible maze, canonical shared wall IDs, pure movement,
+  boundary/internal collision handling, exit detection, restart, keyboard and
+  touch controls, and a 150 ms input cooldown. Completion is local prototype
+  feedback only, with no ranked attempt, persistent score, or aggregate writes.
+- Canvas draws on actions/resize; React subscribes to discrete state changes.
+  There is no per-frame React work, ambient motion, or audio in this phase.
+- Centralized copy and design tokens, loading/error/retry/offline copy, empty
+  community state, shape-coded player/exit, visible keyboard focus, safe-area
+  padding, and reduced-motion tokens. `docs/IDENTITY.md` records the design.
+- When enabled after approval, `App.Ready` fires once per loaded document after interaction is available.
+  A narrow Hono endpoint forwards it to the SDK; failures do not block play.
+  No Journey.Start is emitted from page loading.
+- `npm run dev:local` provides an explicit local-only prototype adapter with
+  no Reddit credentials, posts, or telemetry writes. The production build
+  uses the real SDK and excludes that adapter.
+- README covers local use, current limitations, setup, and pending playtesting.
+  Planning documents remain unchanged, Git-ignored, and formatter-ignored.
+
+### Platform decisions and verified signatures
+
+- Imports resolve through installed `@devvit/web/client` and `/server`.
+- Expansion uses `requestExpandedMode(event.nativeEvent, 'game')` synchronously
+  from the click. Production expansion is still a live-platform check.
+- Post creation uses `reddit.submitCustomPost({ title, entry: 'default' })`.
+  Request context supplies identity; `getModerators(...).all()` verifies it.
+- **Required architecture exception:** the installed config schema mandates
+  `/internal/` for menu callbacks. The callback is `/internal/menu/post-create`;
+  client-facing endpoints remain `/api/bootstrap` and
+  `/api/telemetry/journey/app-ready`. `/api/menu/post-create` failed schema
+  validation and was corrected. The planning documents were not edited.
+- This installed template resolves `splash.html` and `game.html` under
+  `src/client`; retained its working convention rather than copying a different
+  generation of documentation examples.
+- Analytics exports and `appReady()` were verified in installed declarations.
+  The SDK router is Express-only, so Hono implements its single App.Ready
+  handler directly. Server event acceptance/allowlisting remains unverified.
+- `devvit.json` passes the installed SDK's JSON Schema, using Python's
+  Draft202012Validator. An initial Ajv 6 check could not read the 2020-12
+  schema; it was replaced with the compatible validator, not bypassed.
+
+### Validation results
+
+Run with Node **24.18.0** from temporary tooling, matching `.nvmrc`. System
+Node 20 was not changed. npm 10 crashed resolving patched Vitest peers; npm
+11.6.2 completed installation and produced the committed lockfile candidate.
+
+| Check | Result |
+| --- | --- |
+| `npm run test:types` | Pass; includes client, server, shared logic, configs, and tests |
+| `npm run lint` | Pass |
+| `npm run test:unit` | Pass: 21 tests in 4 files |
+| `npm run build` | Pass: both HTML entries and server bundle generated |
+| Installed SDK config schema | Pass after the internal callback correction |
+| Chromium production-artifact UI smoke | Pass with explicit test bootstrap/telemetry responses |
+| Chromium local-preview entry and touch flow | Pass against the real local adapter |
+| Live Reddit post/expansion | Installation confirmed by owner; live gameplay/expansion pending |
+| Journeys acceptance | Pending; access not requested |
+
+Tests cover legal movement, wall collisions from both sides, boundaries,
+canonical edge identity, all-cell reachability, exit detection, cooldown,
+repeat/editing/shortcut handling, reset/listener cleanup, prototype bootstrap,
+moderator authorization including spoofed body fields, logged-out denial,
+post-creation errors, and App.Ready forwarding/failure.
+
+Browser checks used temporary Playwright tooling and installed Chromium, without
+adding a browser-testing dependency to the app. Built artifacts were served with
+`python3 -m http.server 4173 --bind 127.0.0.1 --directory dist/client`; the local
+preview ran separately on port 5173. Test scripts and screenshots are in `/tmp`
+(`pitch-dark-browser.mjs`, `pitch-dark-local-browser.mjs`, `pitch-dark-*.png`),
+not durable repository tests. They verified:
+
+- Expanded fit at 320×568, 375×667, 430×932, 1024×768, and 667×375.
+- Inline fit at 320, 375, and 430 pixels wide with 320-pixel post height.
+- Keyboard movement/repeat suppression, touch movement, wall feedback, exit,
+  restart, error/retry, and no browser page errors.
+- Light colour-scheme and reduced-motion emulation locally; this is not a
+  claim about real Reddit theme/chrome behavior.
+
+First browser passes exposed narrow-screen overflow in both views. Board sizing
+and the inline title were adjusted; subsequent checks passed including collision
+and completion states. Screenshots were visually inspected; owner review and
+full Phase 7 accessibility audit remain pending.
+
+### Known limitations and dependency audit
+
+- Owner confirms a live installation at v0.0.1.2. Its desktop/mobile gameplay
+  has not been independently exercised; app and test subreddit are configured.
+- Journeys approval and real moderator context behavior need platform testing.
+- The board is visible intentionally for this milestone. No sonar, imprints,
+  mirrors, daily seeds, run issuance/replay, or community aggregates exist yet.
+- Production client-side exit detection is not authoritative and saves nothing.
+- `npm audit` after patching Vitest reports 14 inherited dependency findings
+  (2 low, 10 moderate, 2 high), principally Devvit CLI/lint transitive packages.
+  The high findings include `isomorphic-git` and `tmp`; the original Vitest
+  critical advisory was removed by selecting 4.1.12. No broad forced upgrades
+  were applied. Reassess upstream fixes before deployment.
+- Font rendering varies with installed system fonts; sans-serif fallbacks work
+  without external fetches. No font binaries or other third-party art were added.
+
+### Files created or changed
+
+- Root tooling: `.nvmrc`, `.prettierrc`, `.prettierignore`, `LICENSE`,
+  `package.json`, `package-lock.json`, `devvit.json`, `eslint.config.js`,
+  `tsconfig.json`, `vite.config.ts`, `vite.local.config.ts`, `vitest.config.ts`.
+- `tools/`: scaffold TypeScript configs, test config, local preview adapter.
+- `src/shared/`: copy, config, maze/types/IDs, fixed fixture, pure movement.
+- `src/client/`: HTML entries, React screens/components/bootstrap, controller,
+  keyboard handling, Canvas renderer, telemetry helper, style tokens.
+- `src/server/`: Hono routes and Devvit server entry.
+- `tests/`: two logic/controller suites and mocked API integration suite.
+- `docs/IDENTITY.md`, `README.md`, and this status report.
+
+### Manual acceptance remaining
+
+With the registered app and test subreddit, run `npm run login` if needed and
+`npm run dev`. Reuse the existing post; check a non-moderator cannot create one.
+Open inline on Reddit desktop/mobile and confirm fit, empty state, and that Play
+alone expands. Move in all directions, hit a wall, reach the exit, restart, and
+repeat in light/dark themes and reduced motion. Request Journeys access and
+confirm App.Ready receipts after approval. Detailed setup is in README.
+
+Next: finish the above platform acceptance, then Phase 2 sonar
+when the owner asks to continue. Do not treat this local milestone as a completed
+live-Reddit acceptance gate.
+
+Suggested commit: `feat: add Devvit scaffold and fixed-maze movement prototype`
+
+---
+
 ## Phase 0 — Repository audit
 
 Audit date: 2026-11-16. Audit work complete; stopped at the mandatory Phase 0

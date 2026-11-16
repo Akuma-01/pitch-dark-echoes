@@ -1,0 +1,35 @@
+:root {
+  color-scheme: dark;
+  --ink: #080f12;
+  --panel: #122126;
+  --text: #e3f0ec;
+  --muted: #a7bebb;
+  --phosphor: #75e3e1;
+  --imprint: #689e9a;
+  --amber: #f3c477;
+  --community: #9ad8ad;
+  --mirror: #b8cddf;
+  --display: 'Trebuchet MS', sans-serif;
+  --ui: Verdana, sans-serif;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.75rem;
+  --text-display: 2.5rem;
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s6: 24px;
+  --s8: 32px;
+  --control: 44px;
+  --direction: 48px;
+  --radius: 4px;
+  --screen-radius: 8px;
+  --line: 1px;
+  --focus: 2px;
+  --feedback-duration: 120ms;
+  --transition-duration: 240ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+}

@@ -1,0 +1,15 @@
+export type Direction = 'N' | 'E' | 'S' | 'W';
+export type CellPosition = Readonly<{ x: number; y: number }>;
+export type WallSegment = Readonly<{ id: string; material: 'solid' }>;
+export type MazeDefinition = Readonly<{
+  challengeId: string;
+  generatorVersion: number;
+  width: number;
+  height: number;
+  start: CellPosition;
+  exit: CellPosition;
+  walls: Readonly<Record<string, WallSegment>>;
+  cellEdges: Readonly<
+    Record<string, Readonly<Record<Direction, string | null>>>
+  >;
+}>;

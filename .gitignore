@@ -1,6 +1,8 @@
 # Owner-provided local planning documents must not be committed.
 AGENTS.md
 ARCHITECTURE.md
+architecture_specification.md
+.cache/
 *:Zone.Identifier
 
 # Local credentials and tooling state

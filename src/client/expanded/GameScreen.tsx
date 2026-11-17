@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { copy } from '../../shared/copy';
+import { toCompactMaze } from '../../shared/maze/compactMaze';
 import { createFixedMaze } from '../../shared/maze/fixedMaze';
 import { MovementPad } from '../components/MovementPad';
-import { drawMaze } from '../game/GameCanvas';
+import { GameCanvas } from '../game/GameCanvas';
 import { GameController } from '../game/GameController';
+import { SonarComputer } from '../game/SonarComputer';
 import { movementKey } from '../game/keyboard';
 import { reportReady } from '../telemetry/ready';
 import { AudioEngine } from '../audio/AudioEngine';
@@ -11,7 +13,10 @@ import { usePreferences } from '../game/usePreferences';
 
 export function GameScreen() {
   const [controller] = useState(
-    () => new GameController(createFixedMaze(), () => performance.now())
+    () =>
+      new GameController(toCompactMaze(createFixedMaze()), () =>
+        performance.now()
+      )
   );
   const snapshot = useSyncExternalStore(
     controller.subscribe,
@@ -38,11 +43,20 @@ export function GameScreen() {
     };
   }, []);
   useEffect(() => {
+    const computer = new SonarComputer(controller.maze);
+    controller.setSonarComputer(computer);
+    return () => {
+      controller.setSonarComputer(undefined);
+      computer.dispose();
+    };
+  }, [controller]);
+  useEffect(() => {
     audio.current?.setMuted(preferences.muted);
   }, [preferences.muted]);
   useEffect(() => {
     const element = canvas.current;
     if (!element) return;
+    const renderer = new GameCanvas(element, controller.maze);
     let frame = 0;
     const schedule = () => {
       if (!frame && !document.hidden) frame = requestAnimationFrame(render);
@@ -51,13 +65,7 @@ export function GameScreen() {
       frame = 0;
       const now = performance.now();
       controller.advance(now);
-      drawMaze(
-        element,
-        controller.maze,
-        controller.getSnapshot(),
-        now,
-        preferences.reducedMotion
-      );
+      renderer.draw(controller.getSnapshot(), now, preferences.reducedMotion);
       if (controller.getSnapshot().pulses.length) schedule();
     };
     const visibility = () => {
@@ -66,12 +74,16 @@ export function GameScreen() {
         frame = 0;
       } else schedule();
     };
-    const observer = new ResizeObserver(schedule);
+    const observer = new ResizeObserver(() => {
+      renderer.resize();
+      schedule();
+    });
     observer.observe(element);
     const unsubscribe = controller.subscribe(schedule);
     document.addEventListener('visibilitychange', visibility);
     render();
     return () => {
+      renderer.dispose();
       observer.disconnect();
       unsubscribe();
       cancelAnimationFrame(frame);

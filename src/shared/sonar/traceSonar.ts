@@ -1,5 +1,6 @@
 import { cellId, directions, offsets } from '../maze/mazeIds';
-import type { CellPosition, Direction, MazeDefinition } from '../types/maze';
+import type { CellPosition, Direction } from '../types/maze';
+import { edgeAt, hasCell, mirrorAt, type Maze } from '../maze/compactMaze';
 
 const perpendicular: Record<Direction, readonly Direction[]> = {
   N: ['W', 'E'],
@@ -26,14 +27,15 @@ export type SonarResult = Readonly<{
 }>;
 
 export function traceSonar(
-  maze: MazeDefinition,
+  maze: Maze,
   origin: CellPosition,
   rangeCells: number
 ): SonarResult {
   if (
     !Number.isSafeInteger(rangeCells) ||
     rangeCells < 0 ||
-    !maze.cellEdges[cellId(origin)]
+    !hasCell(maze, origin) ||
+    edgeAt(maze, origin, 'N') === undefined
   ) {
     throw new Error(
       'Sonar requires an existing origin and a nonnegative integer range.'
@@ -46,7 +48,7 @@ export function traceSonar(
     distanceUnits: number;
   }[] = [];
   const detect = (id: string | null | undefined, distance: number) => {
-    if (id && maze.walls[id])
+    if (id && ('cells' in maze || maze.walls[id]))
       hits.set(id, Math.min(distance, hits.get(id) ?? distance));
   };
   for (const initialDirection of directions) {
@@ -56,7 +58,7 @@ export function traceSonar(
     const visited = new Set<string>();
     for (let step = 0; step <= rangeCells; step++) {
       const id = cellId(cell);
-      const mirror = maze.mirrorCells[id];
+      const mirror = mirrorAt(maze, cell);
       // A mirror turns an entering trace, never one launched from its own cell.
       if (step > 0 && mirror && !reflected) {
         direction = turns[mirror][direction];
@@ -65,16 +67,16 @@ export function traceSonar(
       const visit = `${id}:${direction}`;
       if (visited.has(visit)) break;
       visited.add(visit);
-      const edges = maze.cellEdges[id];
-      if (!edges) break;
+      if (edgeAt(maze, cell, direction) === undefined) break;
       if (reflected)
         reflectedSegments.push({
           cell: { ...cell },
           direction,
           distanceUnits: step,
         });
-      for (const side of perpendicular[direction]) detect(edges[side], step);
-      const ahead = edges[direction];
+      for (const side of perpendicular[direction])
+        detect(edgeAt(maze, cell, side), step);
+      const ahead = edgeAt(maze, cell, direction);
       if (ahead) {
         detect(ahead, step);
         break;

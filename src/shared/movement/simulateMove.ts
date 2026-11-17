@@ -1,5 +1,6 @@
-import { cellId, offsets, wallId } from '../maze/mazeIds';
-import type { CellPosition, Direction, MazeDefinition } from '../types/maze';
+import { offsets, wallId } from '../maze/mazeIds';
+import type { CellPosition, Direction } from '../types/maze';
+import { edgeAt, type Maze } from '../maze/compactMaze';
 
 export type MoveResult = Readonly<{
   position: CellPosition;
@@ -9,16 +10,14 @@ export type MoveResult = Readonly<{
 }>;
 
 export function simulateMove(
-  maze: MazeDefinition,
+  maze: Maze,
   position: CellPosition,
   direction: Direction
 ): MoveResult {
   const offset = offsets[direction];
   const next = { x: position.x + offset.x, y: position.y + offset.y };
-  const edges = maze.cellEdges[cellId(position)];
   const collision =
-    !edges ||
-    edges[direction] !== null ||
+    edgeAt(maze, position, direction) !== null ||
     next.x < 0 ||
     next.y < 0 ||
     next.x >= maze.width ||

@@ -1,12 +1,10 @@
+import type { Maze } from '../../shared/maze/compactMaze';
 import { gameConfig } from '../../shared/config/gameConfig';
 import { simulateMove } from '../../shared/movement/simulateMove';
 import { traceSonar } from '../../shared/sonar/traceSonar';
+import type { SonarComputer } from './SonarComputer';
 import { isExpanding, pulseLifetimeMs, type Pulse } from './sonarVisibility';
-import type {
-  CellPosition,
-  Direction,
-  MazeDefinition,
-} from '../../shared/types/maze';
+import type { CellPosition, Direction } from '../../shared/types/maze';
 
 export type GameSnapshot = Readonly<{
   position: CellPosition;
@@ -20,13 +18,18 @@ export type GameSnapshot = Readonly<{
 }>;
 
 export class GameController {
+  private computer: SonarComputer | undefined;
+  setSonarComputer(computer: SonarComputer | undefined): void {
+    this.computer = computer;
+    computer?.prepare(this.snapshot.position);
+  }
   private lastAttempt = -Infinity;
   private lastPulse = -Infinity;
   private snapshot: GameSnapshot;
   private listeners = new Set<() => void>();
 
   constructor(
-    readonly maze: MazeDefinition,
+    readonly maze: Maze,
     private readonly now: () => number
   ) {
     this.snapshot = this.initial();
@@ -72,6 +75,7 @@ export class GameController {
           : 'moved',
       phase: result.reachedExit ? 'won' : 'playing',
     };
+    this.computer?.prepare(this.snapshot.position);
     this.listeners.forEach((listener) => listener());
   }
   sendEcho(): boolean {
@@ -87,7 +91,9 @@ export class GameController {
       number: this.snapshot.pulseCount + 1,
       origin,
       startedAtMs: now,
-      result: traceSonar(this.maze, origin, gameConfig.sonarRangeCells),
+      result:
+        this.computer?.trace(origin) ??
+        traceSonar(this.maze, origin, gameConfig.sonarRangeCells),
     };
     this.snapshot = {
       ...this.snapshot,
@@ -105,10 +111,18 @@ export class GameController {
     return true;
   }
   advance(now: number): void {
-    const pulses = this.snapshot.pulses.filter(
-      (p) => now < p.startedAtMs + pulseLifetimeMs
-    );
-    const expanding = pulses.some((p) => isExpanding(p, now));
+    let expired = false;
+    let expanding = false;
+    for (let i = 0; i < this.snapshot.pulses.length; i++) {
+      const pulse = this.snapshot.pulses[i]!;
+      if (now >= pulse.startedAtMs + pulseLifetimeMs) expired = true;
+      if (isExpanding(pulse, now)) expanding = true;
+    }
+    const pulses = expired
+      ? this.snapshot.pulses.filter(
+          (p) => now < p.startedAtMs + pulseLifetimeMs
+        )
+      : this.snapshot.pulses;
     // Only lifecycle boundaries notify React; wall fades stay in Canvas.
     if (
       pulses.length === this.snapshot.pulses.length &&
@@ -122,6 +136,7 @@ export class GameController {
     this.lastAttempt = -Infinity;
     this.lastPulse = -Infinity;
     this.snapshot = this.initial();
+    this.computer?.prepare(this.snapshot.position);
     this.listeners.forEach((listener) => listener());
   }
 }

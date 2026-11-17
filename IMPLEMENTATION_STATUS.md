@@ -1,5 +1,127 @@
 # Implementation status
 
+## V4 compatibility review — 2026-11-17
+
+V3 remains the implementation contract; the owner's v4 prompt supplies the
+incremental changes. No separate architecture rewrite or competing v4 document.
+The original 50 tests passed before edits and their source files remain unchanged.
+
+| Improvement | Baseline status | Integration / affected modules |
+| --- | --- | --- |
+| Packed maze | Missing; nested edge/wall maps | Compatibility codec and shared movement/sonar accessors; runtime fixture converted once |
+| RLE and replay limits | Missing | Phase 5 action schema, replay and request validation; no run endpoints yet |
+| Worker | Missing; one shared pure tracer already exists | Targeted Phase 2 worker adapter, same tracer, synchronous timing-preserving fallback |
+| Checkpoint/recovery | Missing | Phase 5 Redis run repository and authenticated sync/active endpoints |
+| Atomic community updates | Missing; no aggregates yet | Phase 6, verify SDK transaction failure semantics before implementation |
+| Pools | Partial: history bounded, but maps/arrays/ID parsing allocate each frame | Targeted Phase 2 Canvas/visibility/controller update |
+| OffscreenCanvas | Missing | Phase 6/7 static/community layers, after those layers exist; keep fallback and measure |
+| Mirror/Imprint | Mirror transforms prototyped; history/rendering absent | Phase 3 remains the next gameplay milestone |
+
+Regression risks: asymmetric cell walls; changed canonical IDs; worker latency
+shifting step-zero arrivals; detached maze buffers; stale worker responses after
+reset; pooled visual state leaking across pulses; replay expansion bypassing
+limits; Redis crash recovery double-counting. Future-phase items are recorded,
+not prematurely stubbed or claimed implemented. Live Reddit checks remain pending.
+
+### Packed-maze migration (Phase 1 foundation, local)
+
+Added one-byte-per-cell runtime storage with the exact requested wall/mirror
+flags, row-major indexing, paired edge writes, dimension/boundary/flag validation,
+and lossless v3 conversion. Movement and sonar share compatibility accessors;
+their algorithms are preserved. Legacy fixtures remain usable for all original
+tests. The playable fixture converts once; no nested geometry is retained by
+the runtime controller. The byte array is owned by the maze instance; mutate via
+paired edge writes only while authoring, not during an active run.
+
+Added five tests comparing full movement and sonar results for all cells and
+ranges 0–8 across the existing fixture, corridor, dead-end, junction, and mirror
+layouts. All 55 tests, type-check, lint, and production build pass. No dependency
+changes. Live acceptance carries forward the owner's local-only authorization.
+
+### Targeted Phase 2 migration — local milestone complete
+
+Stopped at the Phase 2 approval gate. Existing sonar rules, balance, audio,
+movement slowdown, mute, and reduced-motion behavior are preserved. Phase 3
+Echo Imprint and mirror gameplay have **not** started.
+
+- **Worker:** a module worker imports the existing pure shared tracer. The maze
+  is cloned once without transferring/detaching the main-thread buffer. Current
+  position is prewarmed; a ready result is reused, otherwise activation traces
+  synchronously without changing its timestamp or step-zero reveals. There is
+  at most one outstanding request and one latest desired position; stale IDs
+  are ignored. Missing/blocked workers, errors, clone errors and unresponsive
+  workers retain synchronous gameplay. Cleanup terminates the worker. The
+  service belongs to one immutable maze instance, including restarts.
+- **Pools/rendering:** preallocated SonarRing and WallReveal pools reset on
+  acquisition/release and recycle expired pulse records. Capacity derives from
+  existing cooldown/range/lifetime configuration. Exhaustion uses reference wall
+  visibility (cosmetic rings may be omitted). Geometry, pixel ratio, dimensions
+  and theme tokens are cached outside the draw loop; resize refreshes them.
+  Typed arrays hold strengths and draw order. Pulse/hit ordering is preserved
+  when older reveals expire. Controller advance allocates a new pulse array
+  only on expiry, and still notifies React only at lifecycle boundaries.
+- **Migration boundary:** packed runtime maze and compatibility accessors are
+  implemented; legacy fixtures remain supported. Worker and pools are targeted
+  Phase 2 changes. RLE, replay limits and Redis recovery remain Phase 5; atomic
+  aggregation remains Phase 6; OffscreenCanvas remains Phase 6/7. No future
+  endpoint, SDK transaction API, or community feature is claimed implemented.
+
+Validation on Node 24.18.0 with the installed Devvit 0.15.3 / Vite 8.3.7:
+
+- `npm run test:unit`: **62 tests / 11 files passed**. The original 50 tests
+  remain byte-for-byte unchanged. Added packed conversion/edge consistency,
+  exhaustive movement/sonar compatibility, worker equivalence and fallback,
+  bounded pending work, lifecycle reset/disposal, pool reuse/exhaustion,
+  reference visibility/draw ordering and stable snapshot tests.
+- `npm run test:types`, `npm run lint`, `npm run build`: passed.
+- Production build emits `assets/sonar.worker-Bc45vKKq.js`; Chromium loaded that
+  actual asset from a local static production server and returned the exact
+  synchronous result, with the originating maze buffer still attached.
+- Local Chromium: forced Worker-constructor failure still accepts sonar;
+  no page errors; no horizontal overflow at 320x568, 375x667, 430x932 and
+  667x375. Pixel comparison against the committed renderer: **zero differing
+  channels** over nine sampled times, both normal and reduced-motion modes.
+- Same-session synthetic draw benchmark, eight overlapping pulses, 3,000 warmup
+  frames followed by five batches of 3,000: median CPU time **0.0622 -> 0.0510
+  ms/frame**. CDP heap sampling (1,024-byte interval, including collected objects)
+  reported **25,662,896 -> 1,775,536 bytes** over 15,000 measured frames (about
+  93% less). The final sample still attributes allocations to `draw`; this is
+  not a zero-allocation guarantee. These are desktop synthetic CPU/allocation
+  measurements, **not** mobile FPS or end-to-end frame latency measurements.
+  Temporary harness/results are in ignored `.cache/v4/` (browser dependencies
+  installed only under `/tmp/pitch-dark-tooling`, no repository dependency change).
+
+Changed files for this milestone:
+
+- `.gitignore`, `.prettierignore`, `IMPLEMENTATION_STATUS.md`.
+- `src/shared/maze/compactMaze.ts`, `src/shared/movement/simulateMove.ts`,
+  `src/shared/sonar/traceSonar.ts`.
+- `src/client/expanded/GameScreen.tsx`; `src/client/game/` files
+  `GameController.ts`, `GameCanvas.ts`, `ObjectPool.ts`, `SonarVisuals.ts`,
+  `SonarComputer.ts`, `sonarWorkerProtocol.ts`, `sonar.worker.ts`.
+- `tests/unit/compactMaze.test.ts`, `tests/unit/sonarOptimization.test.ts`.
+
+Manual playtest steps: run `npm run dev:local`, open the expanded game, send
+successive echoes, move during and after propagation, and observe arrival/hold/
+fade timing. Toggle reduced motion and mute; restart during an active echo and
+check the board clears. Resize and hide/restore the page. Follow E,S repeated
+five times to the exit. Repeat with workers blocked to check immediate fallback.
+
+Remaining limitations / unverified: live Reddit CSP/worker loading, Android/iOS
+webview compatibility and representative mobile performance remain pending.
+The production worker was tested on a local origin, not inside Reddit. Geometry
+and worker caches assume maze immutability during a run. Theme tokens refresh
+on resize or renderer recreation; no dynamic theme switch exists. Redis SDK
+transaction capabilities must be verified before the Phase 6 implementation.
+Journeys remains disabled in configuration and code. Planning documents remain
+ignored. No staging, commit, push, upload or publication was performed.
+
+Next: owner approval at the Phase 2 gate, then Phase 3 Echo Imprint history and
+cell-based mirrors using v3 Sections 5 and 6.4–6.6. Suggested commit message:
+`perf: add packed mazes and optimize sonar execution and rendering`.
+
+---
+
 ## Phase 2 — Sonar and temporary reveal
 
 Local milestone implemented on 2026-11-16. **Stopped at the Phase 2 review gate.**

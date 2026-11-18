@@ -1,5 +1,8 @@
 export const copy = {
   title: 'Pitch Dark: Echoes',
+  dailyTitle: 'Daily echoes',
+  dailyPreview: 'Daily maze · unranked preview',
+  dailyUnavailable: 'Today’s maze is unavailable. Please try again later.',
   titleMain: 'Pitch Dark',
   titleSub: 'Echoes',
   premise: 'Find your way by what comes back.',

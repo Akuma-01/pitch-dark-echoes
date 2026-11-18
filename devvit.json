@@ -34,9 +34,19 @@
   },
   "permissions": {
     "reddit": true,
-    "journeys": false
+    "journeys": false,
+    "redis": true
   },
   "dev": {
     "subreddit": "pitch_dark_echoes_dev"
+  },
+  "settings": {
+    "global": {
+      "MAZE_SEED_SECRET": {
+        "type": "string",
+        "label": "Daily maze seed secret",
+        "isSecret": true
+      }
+    }
   }
 }

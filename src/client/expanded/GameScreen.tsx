@@ -1,3 +1,4 @@
+import type { CompactMaze } from '../../shared/maze/compactMaze';
 import { gameConfig } from '../../shared/config/gameConfig';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { copy } from '../../shared/copy';
@@ -12,10 +13,16 @@ import { reportReady } from '../telemetry/ready';
 import { AudioEngine } from '../audio/AudioEngine';
 import { usePreferences } from '../game/usePreferences';
 
-export function GameScreen() {
+export function GameScreen({
+  maze,
+  label,
+}: {
+  maze?: CompactMaze;
+  label?: string;
+}) {
   const [controller] = useState(
     () =>
-      new GameController(toCompactMaze(createMirrorMaze()), () =>
+      new GameController(maze ?? toCompactMaze(createMirrorMaze()), () =>
         performance.now()
       )
   );
@@ -156,7 +163,7 @@ export function GameScreen() {
       <header className="game-header">
         <div>
           <h1>{copy.title}</h1>
-          <p>{copy.prototype}</p>
+          <p>{label ?? copy.prototype}</p>
         </div>
         <button onClick={restart}>{copy.reset}</button>
       </header>

@@ -1,5 +1,7 @@
+import { getDailyChallenge } from './challenge/challengeRepository';
+import { ChallengeConfigurationError } from './challenge/generateChallenge';
 import { Hono } from 'hono';
-import { context, reddit } from '@devvit/web/server';
+import { context, reddit, redis, settings } from '@devvit/web/server';
 import type { UiResponse } from '@devvit/web/shared';
 import { telemetry } from '@devvit/analytics/server/reddit';
 import { copy } from '../shared/copy';
@@ -11,6 +13,24 @@ export const app = new Hono();
 app.get('/api/bootstrap', (c) =>
   c.json<BootstrapResponse>({ mode: 'sonar-prototype' })
 );
+
+app.get('/api/challenge', async (c) => {
+  c.header('Cache-Control', 'no-store');
+  try {
+    return c.json(
+      await getDailyChallenge(
+        redis,
+        () => settings.get('MAZE_SEED_SECRET'),
+        new Date()
+      )
+    );
+  } catch (error) {
+    // Fixed configuration message only; platform exceptions may contain private details.
+    if (error instanceof ChallengeConfigurationError)
+      console.error(error.message);
+    return c.json({ error: copy.dailyUnavailable }, 503);
+  }
+});
 
 app.post('/internal/menu/post-create', async (c) => {
   try {

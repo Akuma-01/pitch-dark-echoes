@@ -1,4 +1,15 @@
 export const gameConfig = {
+  // Frozen v1 parameters: introduce a new version rather than changing published layouts.
+  dailyV1: {
+    width: 10,
+    height: 10,
+    minRouteCells: 40,
+    maxRouteCells: 80,
+    minDeadEndPercent: 5,
+    maxDeadEndPercent: 25,
+    mirrorCount: 6,
+    maxGenerationAttempts: 32,
+  },
   moveCooldownMs: 150,
   sonarRangeCells: 6,
   imprintMaxRadiusCells: 6,

@@ -1,3 +1,7 @@
+import {
+  getDailyChallenge,
+  type ChallengeStore,
+} from './src/server/challenge/challengeRepository';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
@@ -11,10 +15,42 @@ export default defineConfig({
     {
       name: 'local-prototype-api',
       configureServer(server) {
+        const records = new Map<string, string>();
+        const store: ChallengeStore = {
+          async hGet(key, field) {
+            return records.get(`${key}:${field}`);
+          },
+          async hSetNX(key, field, value) {
+            const id = `${key}:${field}`;
+            if (records.has(id)) return 0;
+            records.set(id, value);
+            return 1;
+          },
+        };
         server.middlewares.use((request, response, next) => {
           if (request.method === 'GET' && request.url === '/') {
             response.writeHead(302, { Location: '/splash.html' });
             response.end();
+            return;
+          }
+          if (request.method === 'GET' && request.url === '/api/challenge') {
+            // This public fixture key and in-memory store exist only in local tooling.
+            void getDailyChallenge(
+              store,
+              async () => 'pitch-dark-local-only-fixture-v1',
+              new Date()
+            )
+              .then((data) => {
+                response.writeHead(200, {
+                  'Content-Type': 'application/json',
+                  'Cache-Control': 'no-store',
+                });
+                response.end(JSON.stringify(data));
+              })
+              .catch(() => {
+                response.writeHead(503);
+                response.end();
+              });
             return;
           }
           const bootstrap =

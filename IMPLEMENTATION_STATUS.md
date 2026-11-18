@@ -1,5 +1,139 @@
 # Implementation status
 
+## Phase 4 — Deterministic daily challenge (2026-11-18)
+
+**Local implementation complete; stopped at a committable milestone as requested.**
+Phase 4 is not an architecture approval gate; the next gate is Phase 5. Production
+secret provisioning and live cross-installation verification remain pending under
+the owner's local-only/deployment-pending instructions. Phase 5 has not started.
+
+### Implemented
+
+- Server-only HMAC-SHA256 derives an integer seed from the global secret, UTC
+  date, generator version and retry counter. Shared logic uses a deterministic
+  integer xorshift PRNG, iterative depth-first carving, fixed start, and BFS to
+  choose the farthest exit. No browser, Devvit, Redis or crypto imports in the
+  shared generator; no `Math.random()`.
+- Generator v1 creates a 10x10 packed maze with a 40–80-step exit route, 5–25%
+  dead ends, and six mirrors placed only on eligible corridor corners, excluding
+  start/exit. Mirror orientations turn entering sonar into the other open edge.
+  Validation checks reciprocal walls, boundaries, full connectivity, difficulty
+  limits and mirror eligibility. Invalid candidates retry with a deterministic
+  counter, up to 32 attempts. All tuning is in `gameConfig.dailyV1`.
+- V1 parameters/algorithm are frozen and protected by an inline seed/layout-hash
+  regression fixture. A future algorithm requires a new version; unsupported
+  versions fail explicitly. IDs use `YYYY-MM-DD:vN`; layout SHA-256 covers version,
+  dimensions, start, exit and every wall/mirror byte. No seed or secret is stored
+  in challenge records or sent to clients.
+- Declared global `MAZE_SEED_SECRET` in `devvit.json` as a secret string without
+  a default, and enabled the installed SDK's Redis permission. Production reads
+  `settings.get` on the server. Missing/blank secret fails new-day initialization
+  with a fixed server diagnostic and safe 503 response, never a predictable
+  production fallback. No production secret value was read, generated or set.
+- `GET /api/challenge` serves only the server-current UTC day with `no-store`.
+  Client date/version parameters cannot request future layouts. The original
+  spoiler-safe bootstrap remains unchanged. The expanded game loads the packed
+  daily layout and explicitly labels it an unranked preview; existing sonar,
+  worker fallback, movement, imprint, audio and controls are reused.
+- Existing open boards remain on their loaded challenge across midnight. A new
+  load requests the new UTC day. No run recovery is claimed; Phase 5 will add it.
+- Local Vite tooling uses the same service with an explicitly public local-only
+  fixture key and an in-memory test store. Neither is a production fallback.
+  Local restarts recreate that store; production persistence uses Redis only.
+
+### Publication, failure and recovery semantics
+
+`challenges:daily:1` is an installation-local Redis hash. Each UTC-date field holds
+**one complete JSON record containing metadata plus serialized layout**. First
+publication uses `hSetNX`; concurrent requests read back the stored winner.
+
+- Before the atomic write: a failure leaves no record; retry can regenerate.
+- After the write, including a lost acknowledgement or response: retry reads the
+  stored record and does not generate or overwrite it.
+- Concurrent first writers: only one field value wins; all successful callers
+  return that value, even if their candidate secrets/configurations differ.
+- Existing record: validate its ID, date, dimensions and layout hash and serve it
+  without consulting current settings or generation parameters. Secret changes
+  or a deployment cannot replace a published day in that installation.
+- Corrupt record: fail closed; do not silently regenerate. There is no expiry or
+  automatic deletion of published layouts in this phase.
+
+This is a single atomic publication, not the Phase 6 multi-key community journal
+or transaction implementation. Failure tests use an explicit store double; live
+Devvit Redis behavior is not claimed verified. Across installations, identical
+unpublished days require the same secret and frozen generator. Keep the secret
+stable; future version/secret transitions must be coordinated at a UTC boundary
+before new-day publication. Independent per-installation stores cannot enforce a
+cross-installation rollout lock, and the implementation does not invent one.
+
+### SDK and API verification
+
+Inspected installed Devvit 0.15.3 settings types, Redis `hGet`/`hSetNX` declarations
+and implementation, and the config schema. The schema requires no default for a
+secret and defaults Redis permission to false, so it is explicitly enabled.
+Current official references:
+[Settings & Secrets](https://developers.reddit.com/docs/capabilities/server/settings-and-secrets),
+[Redis](https://developers.reddit.com/docs/capabilities/server/redis).
+No undocumented Redis command, Lua or global Redis is used. Journeys is disabled.
+
+### Validation
+
+- `npm run test:unit`: **85 tests / 16 files passed**; all existing 71 tests,
+  including the original 50, remain unchanged. Fourteen new tests cover UTC/leap
+  dates, version IDs, PRNG/seed separation, a fixed v1 hash, bounded deterministic
+  retries, malformed packed payloads, endpoint failure/secret isolation, daily
+  publication races, lost acknowledgements, pre-write failures and corruption.
+- The offline sweep generates every date in 2026 (365), twice each: identical
+  per-date outputs, 365 distinct layout hashes, connected mazes, farthest exits,
+  accepted route/dead-end limits and six valid mirrors in every result. Each
+  mirror's entering traces are checked against its outgoing open edge.
+- Independent installation store doubles produce identical challenges. UTC
+  midnight creates a new record and preserves the previous day's record.
+- `npm run test:types`, `npm run lint`, `npm run build`: passed on Node 24.18.0.
+  Production client assets/source maps checked for secret-setting names,
+  server HMAC code and the local fixture key; none present.
+- Chromium local play: completed today's 65-step route, echoed/imprinted on the
+  generated maze, reloaded the same layout, recovered from a 503 via Retry, and
+  checked 320x568, 375x667, 430x932 and 667x375 without horizontal overflow.
+  No page errors; screenshot inspected. Evidence/harness in ignored
+  `.cache/phase4/`. These are desktop browser checks, not mobile FPS measurements.
+- Vite 8.3.7 starts and builds successfully. Its local-config loader emits a
+  non-blocking warning about extensionless imports for a future native-loader
+  default; no dependency upgrade or broad import rewrite was made.
+
+### Changed files
+
+- `devvit.json`, `vite.local.config.ts`, `tools/tsconfig.vite.json`.
+- `src/shared/challenge/dailyChallenge.ts`, `src/shared/challenge/generateMaze.ts`,
+  `src/shared/config/gameConfig.ts`, `src/shared/copy.ts`.
+- `src/server/challenge/generateChallenge.ts`,
+  `src/server/challenge/challengeRepository.ts`, `src/server/app.ts`.
+- `src/client/expanded/DailyGame.tsx`, `src/client/expanded/GameScreen.tsx`,
+  `src/client/game.tsx`.
+- `tests/unit/dailyChallenge.test.ts`, `tests/unit/challengeRepository.test.ts`,
+  `tests/integration/challengeApi.test.ts`, `IMPLEMENTATION_STATUS.md`.
+
+### Manual checks and pending deployment work
+
+Run `npm run dev:local`, open `/game.html`, verify the UTC date and unranked label,
+echo twice, move, toggle mute/reduced motion, restart and reload. Compare the
+`layoutHash` returned by repeated `/api/challenge` requests. The local fixture is
+not the production layout because it intentionally uses a different key.
+
+For a later authorized deployment: configure the app-global secret through the
+supported CLI settings flow (`devvit settings set MAZE_SEED_SECRET`), keep its
+value private, then verify settings availability and matching layout hashes on
+two installations using the same version. Verify real Redis persistence across
+reload/deployment, missing-secret handling on a new day, and mobile webviews.
+These external actions were **not performed**. Ranked runs, RLE logs, replay
+limits, checkpoints and recovery remain Phase 5; no score/community data is
+fabricated. Planning documents remain ignored. No commit, push, upload or
+publication was performed.
+
+Suggested commit: `feat: add deterministic daily mazes and immutable challenge storage`.
+
+---
+
 ## Phase 3 — Echo Imprint and mirror cells (2026-11-17)
 
 **Local milestone complete; stopped at the Phase 3 approval gate.** The owner

@@ -1,4 +1,5 @@
 import type { Maze } from '../../shared/maze/compactMaze';
+import { offsets } from '../../shared/maze/mazeIds';
 import { gameConfig } from '../../shared/config/gameConfig';
 
 import type { GameSnapshot } from './GameController';
@@ -14,6 +15,10 @@ export class GameCanvas {
   private panel = '';
   private phosphor = '';
   private amber = '';
+  private imprint = '';
+  private mirror = '';
+  private previousImprints: GameSnapshot['imprints'] | undefined;
+  private readonly imprintTimes: Float64Array;
   private ringOpacity = 0;
   private ringWidth = 0;
   constructor(
@@ -22,6 +27,9 @@ export class GameCanvas {
   ) {
     this.context = canvas.getContext('2d');
     this.visuals = new SonarVisuals(maze.width, maze.height);
+    this.imprintTimes = new Float64Array(this.visuals.walls.length).fill(
+      Infinity
+    );
     this.resize();
   }
   resize(): void {
@@ -35,6 +43,8 @@ export class GameCanvas {
     this.panel = color('panel');
     this.phosphor = color('phosphor');
     this.amber = color('amber');
+    this.imprint = color('imprint');
+    this.mirror = color('mirror');
     this.ringOpacity = Number(color('echo-ring-opacity'));
     this.ringWidth = Number(color('echo-ring-width'));
   }
@@ -52,6 +62,29 @@ export class GameCanvas {
     const cell = (size - 2 * margin) / maze.width;
     context.fillStyle = this.panel;
     context.fillRect(0, 0, size, size);
+    if (this.previousImprints !== snapshot.imprints) {
+      this.previousImprints = snapshot.imprints;
+      this.imprintTimes.fill(Infinity);
+      for (const imprint of snapshot.imprints) {
+        const index = this.visuals.walls.findIndex(
+          (wall) => wall.id === imprint.wallId
+        );
+        if (index >= 0) this.imprintTimes[index] = imprint.arrivedAtMs;
+      }
+    }
+    context.globalAlpha = 1;
+    context.strokeStyle = this.imprint;
+    context.lineWidth = 1;
+    for (let i = 0; i < this.imprintTimes.length; i++) {
+      if (now < this.imprintTimes[i]!) continue;
+      const wall = this.visuals.walls[i]!;
+      const x = margin + wall.x * cell,
+        y = margin + wall.y * cell;
+      context.beginPath();
+      context.moveTo(x, y);
+      context.lineTo(x + wall.dx * cell, y + wall.dy * cell);
+      context.stroke();
+    }
     context.strokeStyle = this.phosphor;
     context.lineWidth = 2;
     context.lineCap = 'round';
@@ -91,6 +124,58 @@ export class GameCanvas {
       }
       context.restore();
     }
+    // Hatching and directional arrowheads communicate reflection without colour or motion.
+    context.strokeStyle = this.mirror;
+    context.lineWidth = 1.5;
+    for (const tile of snapshot.mirrors) {
+      if (now < tile.arrivedAtMs) continue;
+      const x = margin + (tile.position.x + 0.5) * cell;
+      const y = margin + (tile.position.y + 0.5) * cell;
+      const slope = tile.orientation === '/' ? -1 : 1;
+      const radius = cell * 0.24;
+      context.beginPath();
+      context.moveTo(x - radius, y - slope * radius);
+      context.lineTo(x + radius, y + slope * radius);
+      for (let k = -1; k <= 1; k++) {
+        const hx = x + k * radius * 0.65,
+          hy = y + slope * k * radius * 0.65;
+        context.moveTo(hx, hy);
+        context.lineTo(hx - radius * 0.3, hy + slope * radius * 0.3);
+      }
+      context.stroke();
+    }
+    for (const pulse of snapshot.pulses)
+      for (const segment of pulse.result.reflectedSegments) {
+        const age =
+          now -
+          pulse.startedAtMs -
+          segment.distanceUnits * gameConfig.sonarStepMs;
+        if (age < 0 || age >= gameConfig.revealHoldMs + gameConfig.revealFadeMs)
+          continue;
+        context.globalAlpha =
+          reducedMotion || age <= gameConfig.revealHoldMs
+            ? 1
+            : 1 - (age - gameConfig.revealHoldMs) / gameConfig.revealFadeMs;
+        const x = margin + (segment.cell.x + 0.5) * cell;
+        const y = margin + (segment.cell.y + 0.5) * cell;
+        const direction = offsets[segment.direction];
+        const dx = direction.x * cell * 0.2,
+          dy = direction.y * cell * 0.2;
+        context.beginPath();
+        context.moveTo(x - dx, y - dy);
+        context.lineTo(x + dx, y + dy);
+        context.moveTo(
+          x + dx - dx * 0.5 - dy * 0.5,
+          y + dy - dy * 0.5 + dx * 0.5
+        );
+        context.lineTo(x + dx, y + dy);
+        context.lineTo(
+          x + dx - dx * 0.5 + dy * 0.5,
+          y + dy - dy * 0.5 - dx * 0.5
+        );
+        context.stroke();
+      }
+    context.globalAlpha = 1;
     const exitX = margin + (maze.exit.x + 0.5) * cell;
     const exitY = margin + (maze.exit.y + 0.5) * cell;
     context.strokeStyle = this.amber;

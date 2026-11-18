@@ -1,4 +1,8 @@
-import type { Maze } from '../../shared/maze/compactMaze';
+import {
+  applyImprintPulse,
+  emptyImprintHistory,
+} from '../../shared/imprint/echoImprint';
+import { mirrorAt, type Maze } from '../../shared/maze/compactMaze';
 import { gameConfig } from '../../shared/config/gameConfig';
 import { simulateMove } from '../../shared/movement/simulateMove';
 import { traceSonar } from '../../shared/sonar/traceSonar';
@@ -7,6 +11,12 @@ import { isExpanding, pulseLifetimeMs, type Pulse } from './sonarVisibility';
 import type { CellPosition, Direction } from '../../shared/types/maze';
 
 export type GameSnapshot = Readonly<{
+  imprints: readonly { wallId: string; arrivedAtMs: number }[];
+  mirrors: readonly {
+    position: CellPosition;
+    orientation: '/' | '\\';
+    arrivedAtMs: number;
+  }[];
   position: CellPosition;
   steps: number;
   attempts: number;
@@ -18,6 +28,7 @@ export type GameSnapshot = Readonly<{
 }>;
 
 export class GameController {
+  private history = emptyImprintHistory();
   private computer: SonarComputer | undefined;
   setSonarComputer(computer: SonarComputer | undefined): void {
     this.computer = computer;
@@ -36,6 +47,8 @@ export class GameController {
   }
   private initial(): GameSnapshot {
     return {
+      imprints: [],
+      mirrors: [],
       position: this.maze.start,
       steps: 0,
       attempts: 0,
@@ -95,8 +108,33 @@ export class GameController {
         this.computer?.trace(origin) ??
         traceSonar(this.maze, origin, gameConfig.sonarRangeCells),
     };
+    const imprint = applyImprintPulse(this.history, pulse.number, pulse.result);
+    this.history = imprint.history;
+    const mirrors = [...this.snapshot.mirrors];
+    const revealMirror = (position: CellPosition, step: number) => {
+      const orientation = mirrorAt(this.maze, position);
+      if (!orientation) return;
+      const arrivedAtMs = now + step * gameConfig.sonarStepMs;
+      const index = mirrors.findIndex(
+        (m) => m.position.x === position.x && m.position.y === position.y
+      );
+      if (index < 0) mirrors.push({ position, orientation, arrivedAtMs });
+      else if (arrivedAtMs < mirrors[index]!.arrivedAtMs)
+        mirrors[index] = { position, orientation, arrivedAtMs };
+    };
+    revealMirror(origin, 0);
+    for (const segment of pulse.result.reflectedSegments)
+      revealMirror(segment.cell, segment.distanceUnits);
     this.snapshot = {
       ...this.snapshot,
+      mirrors,
+      imprints: [
+        ...this.snapshot.imprints,
+        ...imprint.newlyImprinted.map((hit) => ({
+          wallId: hit.wallId,
+          arrivedAtMs: now + hit.arrivalStep * gameConfig.sonarStepMs,
+        })),
+      ],
       pulseCount: pulse.number,
       expanding: true,
       feedback: 'echoSent',
@@ -133,6 +171,7 @@ export class GameController {
     this.listeners.forEach((listener) => listener());
   }
   reset(): void {
+    this.history = emptyImprintHistory();
     this.lastAttempt = -Infinity;
     this.lastPulse = -Infinity;
     this.snapshot = this.initial();

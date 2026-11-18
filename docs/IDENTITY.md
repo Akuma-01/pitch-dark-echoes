@@ -81,3 +81,20 @@ community state, and success are authored states. All interface copy lives in
 `src/shared/copy.ts`. No emoji, marketing filler, or invented community activity.
 
 Owner screenshot review and the full Phase 7 contrast/copy audit remain pending.
+
+## Phase 3 — remembered walls and mirrors
+
+A permanent imprint is a 1 px `imprint` line underneath the brighter 2 px
+`phosphor` temporary reveal. The thin line remains after the temporary light
+expires; width and persistence distinguish it without relying on colour.
+A mirror uses the `mirror` token, a diagonal slash with three hatch marks, and
+short arrowheads along the reached reflected path. Tiles appear only when a
+pulse reaches them and remain as learned landmarks until restart. Arrowheads
+arrive with the deterministic trace; reduced motion keeps them steady until
+expiry. No rotating tile, screen shake, glow or idle animation is added.
+
+The first reflection in an accepted pulse schedules a quieter, higher dry tone
+(880 Hz to 440 Hz over 100 ms) at its arrival offset. It shares the existing mute,
+hide, reset and disposal cancellation. The visual cue always works without sound.
+These Phase 3 additions supersede the Phase 2-only sound description above;
+all tuning values remain in `gameConfig.ts`.

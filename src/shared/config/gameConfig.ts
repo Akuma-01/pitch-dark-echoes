@@ -1,6 +1,12 @@
 export const gameConfig = {
   moveCooldownMs: 150,
   sonarRangeCells: 6,
+  imprintMaxRadiusCells: 6,
+  imprintRadiiCells: [0, 2, 3, 4, 5, 6],
+  reflectionFrequencyHz: 880,
+  reflectionEndFrequencyHz: 440,
+  reflectionDurationMs: 100,
+  reflectionGain: 0.04,
   sonarStepMs: 120,
   sonarCooldownMs: 300,
   sonarMovementPercent: 55,

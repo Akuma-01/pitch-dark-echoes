@@ -1,7 +1,8 @@
+import { gameConfig } from '../../shared/config/gameConfig';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { copy } from '../../shared/copy';
 import { toCompactMaze } from '../../shared/maze/compactMaze';
-import { createFixedMaze } from '../../shared/maze/fixedMaze';
+import { createMirrorMaze } from '../../shared/maze/mirrorMaze';
 import { MovementPad } from '../components/MovementPad';
 import { GameCanvas } from '../game/GameCanvas';
 import { GameController } from '../game/GameController';
@@ -14,7 +15,7 @@ import { usePreferences } from '../game/usePreferences';
 export function GameScreen() {
   const [controller] = useState(
     () =>
-      new GameController(toCompactMaze(createFixedMaze()), () =>
+      new GameController(toCompactMaze(createMirrorMaze()), () =>
         performance.now()
       )
   );
@@ -95,7 +96,17 @@ export function GameScreen() {
       resultHeading.current?.focus({ preventScroll: true });
   }, [snapshot.phase]);
   function sendEcho() {
-    if (controller.sendEcho()) void audio.current?.ping();
+    if (controller.sendEcho()) {
+      const segments = controller.getSnapshot().pulses.at(-1)!.result
+        .reflectedSegments;
+      const first = segments.reduce(
+        (step, segment) => Math.min(step, segment.distanceUnits),
+        Infinity
+      );
+      void audio.current?.ping(
+        Number.isFinite(first) ? first * gameConfig.sonarStepMs : undefined
+      );
+    }
   }
   function restart() {
     audio.current?.silence();
@@ -252,7 +263,7 @@ export function GameScreen() {
               {copy.reduceMotion}
             </button>
           </div>
-          <p className="small muted">{copy.prototypeNote}</p>
+          <p className="small muted">{copy.imprintHelp}</p>
         </div>
       </div>
     </main>

@@ -22,7 +22,7 @@ export class AudioEngine {
     });
     this.active.clear();
   }
-  async ping(): Promise<void> {
+  async ping(reflectionDelayMs?: number): Promise<void> {
     if (this.disposed || this.muted || document.hidden) return;
     const generation = this.generation;
     try {
@@ -36,32 +36,56 @@ export class AudioEngine {
         generation !== this.generation
       )
         return;
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
-      const start = context.currentTime;
-      const end = start + gameConfig.pingDurationMs / 1000;
-      oscillator.type = 'sine';
-      oscillator.frequency.setValueAtTime(gameConfig.pingFrequencyHz, start);
-      oscillator.frequency.exponentialRampToValueAtTime(
-        gameConfig.pingEndFrequencyHz,
-        end
-      );
-      gain.gain.setValueAtTime(0, start);
-      gain.gain.linearRampToValueAtTime(
-        gameConfig.pingGain,
-        start + gameConfig.pingAttackMs / 1000
-      );
-      gain.gain.exponentialRampToValueAtTime(gameConfig.pingEndGain, end);
-      oscillator.connect(gain);
-      gain.connect(context.destination);
-      this.active.add(oscillator);
-      oscillator.onended = () => {
-        this.active.delete(oscillator);
-        oscillator.disconnect();
-        gain.disconnect();
+      const tone = (
+        delayMs: number,
+        frequencyHz: number,
+        endFrequencyHz: number,
+        durationMs: number,
+        volume: number
+      ) => {
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+        const start = context.currentTime + delayMs / 1000;
+        const end = start + durationMs / 1000;
+        oscillator.type = 'sine';
+        oscillator.frequency.setValueAtTime(frequencyHz, start);
+        oscillator.frequency.exponentialRampToValueAtTime(endFrequencyHz, end);
+        gain.gain.setValueAtTime(0, start);
+        gain.gain.linearRampToValueAtTime(
+          volume,
+          start + gameConfig.pingAttackMs / 1000
+        );
+        gain.gain.exponentialRampToValueAtTime(gameConfig.pingEndGain, end);
+        oscillator.connect(gain);
+        gain.connect(context.destination);
+        this.active.add(oscillator);
+        oscillator.onended = () => {
+          this.active.delete(oscillator);
+          oscillator.disconnect();
+          gain.disconnect();
+        };
+        oscillator.start(start);
+        oscillator.stop(end);
       };
-      oscillator.start(start);
-      oscillator.stop(end);
+      tone(
+        0,
+        gameConfig.pingFrequencyHz,
+        gameConfig.pingEndFrequencyHz,
+        gameConfig.pingDurationMs,
+        gameConfig.pingGain
+      );
+      if (
+        reflectionDelayMs !== undefined &&
+        Number.isFinite(reflectionDelayMs) &&
+        reflectionDelayMs >= 0
+      )
+        tone(
+          reflectionDelayMs,
+          gameConfig.reflectionFrequencyHz,
+          gameConfig.reflectionEndFrequencyHz,
+          gameConfig.reflectionDurationMs,
+          gameConfig.reflectionGain
+        );
     } catch {
       // Unsupported or blocked audio never changes game state.
     }

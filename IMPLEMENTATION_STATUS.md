@@ -1,5 +1,102 @@
 # Implementation status
 
+## Phase 3 — Echo Imprint and mirror cells (2026-11-17)
+
+**Local milestone complete; stopped at the Phase 3 approval gate.** The owner
+approved continuing after the v4 Phase 2 milestone. Phase 4 has not started.
+V3 remains authoritative, including Section 6.4.1's resolved limit of one
+reflection **per cardinal trace** (not unrestricted reflective-wall physics).
+
+### Implemented
+
+- Pure shared, pulse-ordered Echo Imprint history keyed by canonical wall ID.
+  Each wall counts at most once per pulse, even if hit repeatedly. First hits
+  remain temporary; a later actual detection imprints only within that pulse's
+  configured radius. Adjacent segments have independent histories. Radius
+  schedule `[0, 2, 3, 4, 5, 6]` and maximum live in `gameConfig.ts`.
+- The controller applies the shared history to accepted pulses only. Discovery
+  decisions follow pulse order; each new permanent wall becomes visible at the
+  qualifying hit's arrival timestamp, not at activation. History survives
+  visual pulse expiry and clears on restart. No score or server result is
+  derived from client claims; authoritative replay remains Phase 5 work.
+- Canvas draws permanent walls as thin, dim imprint lines beneath temporary
+  bright walls. Geometry and arrival-time caches refresh only when discovery
+  state changes. No per-frame React updates were added.
+- A separate fixed-maze variant adds `\` at C:3:0 and `/` at C:1:2. The original
+  Phase 2 fixture and shared tracer remain unchanged. Movement topology and the
+  winning route remain unchanged. Existing deterministic reflection, remaining
+  range and loop protection are reused with packed maze/worker compatibility.
+- Reached mirror tiles use diagonal hatch marks as well as the mirror colour;
+  short directional arrows show the reflected leg at its integer arrivals.
+  Reached mirrors remain learned landmarks until restart, separately from wall
+  imprint history. Reduced motion keeps arrows steady until normal expiry.
+- A quieter, higher reflection tone is scheduled at the first reflection offset
+  of an accepted echo. Mute, hidden-page, restart and disposal cancellation cover
+  both ordinary and scheduled reflection tones. Audio remains optional.
+- Shared copy and the identity document describe the new visual/sound cues.
+
+### Validation and acceptance
+
+- `npm run test:unit`: **71 tests / 13 files passed** (all existing 62 tests,
+  including the original 50, preserved unchanged; nine new tests).
+- `npm run test:types`, `npm run lint`, `npm run build`: passed on Node 24.18.0.
+  Existing installed Devvit 0.15.3 scaffold and worker build remain intact.
+- New tests cover radius progression/cap, first/second detection, duplicate
+  hits, adjacent independence, out-of-order pulse rejection, unseen/occluded
+  walls, distant repeat hits, persistence, arrival scheduling, reset, all eight
+  mirror transforms in legacy and packed mazes, second-mirror turn suppression,
+  deterministic bounded tracing, unchanged winning route, and audio scheduling
+  and cancellation. Existing reflection range and worker tests still pass.
+- Chromium pixel checks in normal and reduced-motion modes verify: first hit
+  returns to background after expiry, second eligible hit persists, temporary
+  and permanent colours differ, distant reflected wall remains temporary until
+  pulse 4, and reset clears permanent geometry. Measured wall pixel colours:
+  background RGB 18/33/38; temporary 117/227/225; permanent 104/158/154.
+- Browser checks pass at 320x568, 375x667, 430x932 and 667x375 without horizontal
+  overflow; winning route and worker-constructor-failure fallback work. No page
+  errors. Reflection and permanent-imprint screenshots were visually inspected.
+  Local browser harness, JSON results and screenshots are in ignored
+  `.cache/phase3/`. Browser tooling was installed only under `/tmp`, not added
+  to repository dependencies.
+
+All Phase 3 local acceptance criteria pass: first hit temporary, eligible later
+hit permanent, outside-radius hit temporary, adjacent histories independent,
+imprints retained for the run, deterministic bounded reflections, and a visible
+width/colour/persistence distinction between temporary and permanent walls.
+
+### Files changed
+
+- `src/shared/imprint/echoImprint.ts`, `src/shared/maze/mirrorMaze.ts`,
+  `src/shared/config/gameConfig.ts`, `src/shared/copy.ts`.
+- `src/client/game/GameController.ts`, `src/client/game/GameCanvas.ts`,
+  `src/client/audio/AudioEngine.ts`, `src/client/expanded/GameScreen.tsx`.
+- `tests/unit/imprint.test.ts`, `tests/unit/reflectionAudio.test.ts`.
+- `docs/IDENTITY.md`, `IMPLEMENTATION_STATUS.md`.
+
+### Manual playtest and remaining limitations
+
+Run `npm run dev:local` and open `/game.html`. From the starting cell:
+
+1. Send one echo. At 360 ms the mirror at column 4, row 1 turns the eastward
+   trace south. Its hatched tile and south-pointing arrows show the turn.
+2. Let temporary walls fade, then send a second echo. Wait for fading again:
+   nearby north-edge walls remain thin; the reflected H:3:2 wall at distance 4
+   disappears. Adjacent H:2:0 and H:3:0 have different imprint eligibility.
+3. Send pulses 3 and 4. After pulse 4, H:3:2 remains as a permanent imprint.
+4. Toggle mute and reduced motion; restart during a pulse and confirm discoveries
+   clear. Walk E,S repeated five times to verify the unchanged exit route.
+
+Live Reddit worker policy, Android/iOS webviews, actual mobile frame performance,
+and subjective audio-device/owner review remain pending. This is still a fixed
+local prototype with no saved/ranked results. No new Devvit API was introduced.
+Journeys stays disabled. Planning documents stay ignored. No commit, push,
+upload or publication was performed.
+
+Next: owner approval at Phase 3, then Phase 4 deterministic daily generation.
+Suggested commit: `feat: add echo imprint history and mirror-cell gameplay`.
+
+---
+
 ## V4 compatibility review — 2026-11-17
 
 V3 remains the implementation contract; the owner's v4 prompt supplies the

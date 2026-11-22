@@ -1,0 +1,187 @@
+import { describe, expect, it } from 'vitest';
+import { fixture, winning } from '../helpers/runFixture';
+import { gameConfig } from '../../src/shared/config/gameConfig';
+
+describe('run issuance, checkpointing and verification', () => {
+  it('recovers checkpoint commit acknowledgement loss without appending twice', async () => {
+    const f = fixture(),
+      run = await f.service.start('a', 'ranked', 's');
+    f.advance(10000);
+    const request = {
+      runId: run.runId,
+      sequence: 1,
+      batchId: 'batch',
+      actions: [{ type: 'move' as const, direction: 'N' as const, steps: 3 }],
+    };
+    f.redis.fault = 'exec-after';
+    await expect(f.service.sync('a', request)).rejects.toThrow('injected');
+    const recovered = await f.service.sync('a', request);
+    expect(recovered.sequence).toBe(1);
+    expect(recovered.actions).toEqual(request.actions);
+  });
+  it('keeps the verified result stable across simultaneous submissions and retry', async () => {
+    const f = fixture(),
+      run = await f.service.start('a', 'ranked', 's');
+    f.advance(10000);
+    const outcomes = await Promise.allSettled([
+      f.service.submit('a', run.runId, winning),
+      f.service.submit('a', run.runId, winning),
+    ]);
+    expect(outcomes.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    const result = (await f.service.active('a')).run!.result;
+    f.advance(1000);
+    expect((await f.service.submit('a', run.runId, winning)).result).toEqual(
+      result
+    );
+  });
+
+  it('allows one ranked start, resumes it, and prevents early practice', async () => {
+    const f = fixture();
+    await expect(f.service.start('a', 'practice', 'p')).rejects.toThrow(
+      'Finish'
+    );
+    const run = await f.service.start('a', 'ranked', 'first');
+    expect((await f.service.start('a', 'ranked', 'first')).runId).toBe(
+      run.runId
+    );
+    expect((await f.service.active('a')).run?.runId).toBe(run.runId);
+    await expect(f.service.start('a', 'ranked', 'second')).rejects.toThrow(
+      'Resume'
+    );
+    await f.service.abandon('a', run.runId);
+    await expect(f.service.start('a', 'ranked', 'second')).rejects.toThrow(
+      'already used'
+    );
+    expect((await f.service.start('a', 'practice', 'p')).mode).toBe('practice');
+  });
+  it('appends batches once, rejects conflicting/out-of-order batches, and restores actions', async () => {
+    const f = fixture(),
+      run = await f.service.start('a', 'ranked', 'start');
+    f.advance(10000);
+    const request = {
+      runId: run.runId,
+      sequence: 1,
+      batchId: 'batch1',
+      actions: [{ type: 'move' as const, direction: 'N' as const, steps: 3 }],
+    };
+    const a = await f.service.sync('a', request);
+    expect(await f.service.sync('a', request)).toEqual(a);
+    await expect(
+      f.service.sync('a', { ...request, batchId: 'different' })
+    ).rejects.toThrow('conflict');
+    await expect(
+      f.service.sync('a', { ...request, batchId: 'batch2', sequence: 3 })
+    ).rejects.toThrow('sequence');
+    await expect(f.service.sync('b', request)).rejects.toThrow('not found');
+    expect((await f.service.active('a')).run?.actions).toEqual(request.actions);
+  });
+  it('verifies server results once and keeps ranked results unchanged by practice', async () => {
+    const f = fixture(),
+      run = await f.service.start('a', 'ranked', 'start');
+    f.advance(10000);
+    const verified = await f.service.submit('a', run.runId, winning);
+    expect(verified.status).toBe('verified');
+    expect(verified.result?.completionTimeMs).toBe(10000);
+    expect(verified.result?.effectiveEchoCost).toBe(1);
+    f.advance(1000);
+    expect(await f.service.submit('a', run.runId, winning)).toEqual(verified);
+    await expect(f.service.submit('a', run.runId, [])).rejects.toThrow('ended');
+    const practice = await f.service.start('a', 'practice', 'practice');
+    f.advance(10000);
+    await f.service.submit('a', practice.runId, winning);
+    const stored = JSON.parse([...f.redis.values.values()][0]!);
+    expect(stored.ranked[run.challenge.challenge.id].result).toEqual(
+      verified.result
+    );
+  });
+  it('rejects incomplete, too-fast, no-sonar, malformed and rewritten logs without granting another ranked attempt', async () => {
+    const cases = [
+      [],
+      winning.slice(1),
+      [{ type: 'move', direction: 'N', steps: -1 }],
+      winning,
+    ];
+    for (const [index, actions] of cases.entries()) {
+      const f = fixture(),
+        run = await f.service.start('a', 'ranked', 's');
+      if (index !== 3) f.advance(10000);
+      expect((await f.service.submit('a', run.runId, actions)).status).toBe(
+        'rejected'
+      );
+      await expect(f.service.start('a', 'ranked', 'again')).rejects.toThrow(
+        'already used'
+      );
+    }
+    const f = fixture(),
+      run = await f.service.start('a', 'ranked', 's');
+    f.advance(10000);
+    await f.service.sync('a', {
+      runId: run.runId,
+      batchId: 'b',
+      sequence: 1,
+      actions: [{ type: 'move', direction: 'N', steps: 1 }],
+    });
+    expect((await f.service.submit('a', run.runId, winning)).reason).toContain(
+      'rewrites'
+    );
+  });
+  it('expires runs using server time, preserves old-day identity across midnight, and enforces ownership', async () => {
+    const f = fixture(),
+      run = await f.service.start('a', 'ranked', 's');
+    await expect(f.service.submit('b', run.runId, winning)).rejects.toThrow(
+      'not found'
+    );
+    f.advance(gameConfig.run.maxDurationMs);
+    expect((await f.service.active('a')).run?.status).toBe('expired');
+    await expect(f.service.submit('a', run.runId, winning)).rejects.toThrow(
+      'ended'
+    );
+    const second = fixture();
+    second.advance(12 * 60 * 60 * 1000 - 5000);
+    const r = await second.service.start('a', 'ranked', 's');
+    second.advance(10000);
+    const finished = await second.service.submit('a', r.runId, winning);
+    expect(finished.status).toBe('verified');
+    expect(finished.challenge.challenge.id).toBe('2026-11-18:v1');
+    expect(new Date(second.now()).toISOString().slice(0, 10)).toBe(
+      '2026-11-19'
+    );
+  });
+  it('does not consume a start on failures before commit and recovers lost commit acknowledgements', async () => {
+    for (const stage of ['watch', 'get', 'multi', 'set', 'exec-before']) {
+      const f = fixture();
+      f.redis.fault = stage;
+      await expect(f.service.start('a', 'ranked', 's')).rejects.toThrow(
+        'injected'
+      );
+      expect(f.redis.values.size).toBe(0);
+      expect((await f.service.start('a', 'ranked', 's')).status).toBe('active');
+    }
+    const f = fixture();
+    f.redis.fault = 'exec-after';
+    await expect(f.service.start('a', 'ranked', 's')).rejects.toThrow(
+      'injected'
+    );
+    const run = await f.service.start('a', 'ranked', 's');
+    expect(run.runId).toBe('run-1');
+    f.advance(10000);
+    f.redis.fault = 'exec-after';
+    await expect(f.service.submit('a', run.runId, winning)).rejects.toThrow(
+      'injected'
+    );
+    expect((await f.service.submit('a', run.runId, winning)).status).toBe(
+      'verified'
+    );
+  });
+  it('allows only one winner under conflicting WATCH transactions', async () => {
+    const f = fixture();
+    const outcomes = await Promise.allSettled([
+      f.service.start('a', 'ranked', 'one'),
+      f.service.start('a', 'ranked', 'two'),
+    ]);
+    expect(outcomes.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(
+      Object.keys(JSON.parse([...f.redis.values.values()][0]!).ranked)
+    ).toHaveLength(1);
+  });
+});

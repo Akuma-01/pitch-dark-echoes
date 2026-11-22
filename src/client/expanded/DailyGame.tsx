@@ -1,73 +1,154 @@
 import { useEffect, useState } from 'react';
-import {
-  decodeMaze,
-  type ChallengeResponse,
-} from '../../shared/challenge/dailyChallenge';
-import type { CompactMaze } from '../../shared/maze/compactMaze';
+import { decodeMaze } from '../../shared/challenge/dailyChallenge';
+import type {
+  ActiveResponse,
+  PublicRun,
+  RunMode,
+} from '../../shared/runs/types';
 import { copy } from '../../shared/copy';
 import { GameScreen } from './GameScreen';
 import { SignalMark } from '../components/SignalMark';
+import { RunRequestError, RunSession, runRequest } from '../game/RunSession';
 
 export function DailyGame() {
-  const [attempt, setAttempt] = useState(0);
-  const [loaded, setLoaded] = useState<
-    { maze: CompactMaze; date: string } | undefined
-  >();
-  const [failed, setFailed] = useState(false);
+  const [ready, setReady] = useState(false),
+    [attempt, setAttempt] = useState(0),
+    [error, setError] = useState('');
+  const [run, setRun] = useState<PublicRun | null>(null),
+    [available, setAvailable] = useState(true);
+  const [session, setSession] = useState<RunSession>();
+  const [starting, setStarting] = useState(false);
+  const [startId, setStartId] = useState(() => crypto.randomUUID());
   useEffect(() => {
-    const abort = new AbortController();
     let active = true;
-    const timer = window.setTimeout(() => abort.abort(), 8000);
-    async function load() {
-      try {
-        const response = await fetch('/api/challenge', {
-          signal: abort.signal,
-          cache: 'no-store',
-        });
-        if (!response.ok) throw new Error('Daily challenge unavailable.');
-        const data = (await response.json()) as ChallengeResponse;
-        const maze = decodeMaze(data.maze);
-        if (maze.challengeId !== data.challenge.id)
-          throw new Error('Challenge mismatch.');
-        if (active) setLoaded({ maze, date: data.challenge.utcDate });
-      } catch {
-        if (active) setFailed(true);
-      } finally {
-        window.clearTimeout(timer);
-      }
-    }
-    void load();
+    void runRequest<ActiveResponse>('active')
+      .then((data) => {
+        if (!active) return;
+        setRun(data.run);
+        setAvailable(data.rankedAvailable);
+        if (data.run?.status === 'active')
+          setSession(new RunSession(data.run, setRun, setError));
+        setReady(true);
+        setError('');
+      })
+      .catch((error) => {
+        if (active)
+          setError(
+            error instanceof RunRequestError
+              ? error.message
+              : copy.runRequestFailed
+          );
+      });
     return () => {
       active = false;
-      abort.abort();
-      window.clearTimeout(timer);
     };
   }, [attempt]);
-  if (loaded)
+  useEffect(() => () => session?.dispose(), [session]);
+  async function start(mode: RunMode) {
+    if (starting) return;
+    setStarting(true);
+    try {
+      const next = await runRequest<PublicRun>('start', {
+        mode,
+        requestId: startId,
+      });
+      setRun(next);
+      setSession(new RunSession(next, setRun, setError));
+      setAvailable(false);
+      setError('');
+      setStartId(crypto.randomUUID());
+    } catch {
+      setError(copy.runRequestFailed);
+    } finally {
+      setStarting(false);
+    }
+  }
+  if (run?.status === 'active' && session)
     return (
-      <GameScreen
-        key={loaded.maze.challengeId}
-        maze={loaded.maze}
-        label={`${loaded.date} · ${copy.dailyPreview}`}
-      />
+      <>
+        <GameScreen
+          key={run.runId}
+          maze={decodeMaze(run.challenge.maze)}
+          label={run.mode === 'ranked' ? copy.rankedLabel : copy.practiceLabel}
+          session={session}
+        />
+        {error && (
+          <div className="screen" role="alert">
+            <p>{error}</p>
+            {error === copy.runConflict ? (
+              <button onClick={() => window.location.reload()}>
+                {copy.reloadRun}
+              </button>
+            ) : error === copy.submitFailed ? (
+              <button onClick={() => void session.submit()}>
+                {copy.retrySubmit}
+              </button>
+            ) : (
+              <button onClick={() => void session.flush(true)}>
+                {copy.retrySave}
+              </button>
+            )}
+          </div>
+        )}
+      </>
     );
   return (
     <main className="screen status-screen">
       <SignalMark />
       <h1>{copy.titleMain}</h1>
-      <p role={failed ? 'alert' : 'status'}>
-        {failed ? copy.dailyUnavailable : copy.loading}
-      </p>
-      {failed && (
-        <button
-          className="primary"
-          onClick={() => {
-            setFailed(false);
-            setAttempt((n) => n + 1);
-          }}
-        >
-          {copy.retry}
-        </button>
+      {!ready && !error && <p role="status">{copy.loading}</p>}
+      {error && (
+        <>
+          <p role="alert">{error}</p>
+          <button
+            onClick={() => {
+              setError('');
+              setAttempt((n) => n + 1);
+            }}
+          >
+            {copy.retry}
+          </button>
+        </>
+      )}
+      {ready && (
+        <>
+          {run && (
+            <section>
+              <p>
+                {run.mode === 'practice'
+                  ? copy.practiceLabel
+                  : copy.rankedLabel}
+              </p>
+              <h2>
+                {run.status === 'verified' ? copy.verified : copy.runEnded}
+              </h2>
+              {run.result && (
+                <p>
+                  {copy.resultSummary(
+                    run.result.effectiveEchoCost,
+                    run.result.collisions,
+                    run.result.completionTimeMs
+                  )}
+                </p>
+              )}
+              <p>
+                {run.status === 'expired'
+                  ? copy.expiredRun
+                  : run.status === 'rejected'
+                    ? copy.rejectedRun
+                    : ''}
+              </p>
+            </section>
+          )}
+          <p>{copy.rankedRules}</p>
+          <button
+            className="primary"
+            disabled={starting}
+            onClick={() => void start(available ? 'ranked' : 'practice')}
+          >
+            {available ? copy.startRanked : copy.startPractice}
+          </button>
+        </>
       )}
     </main>
   );

@@ -1,3 +1,5 @@
+import type { Action, RleAction } from '../../shared/runs/actions';
+import { replay } from '../../shared/runs/replay';
 import {
   applyImprintPulse,
   emptyImprintHistory,
@@ -28,6 +30,41 @@ export type GameSnapshot = Readonly<{
 }>;
 
 export class GameController {
+  private recoveredExpansionUntil = -Infinity;
+  private actionListener: ((action: Action) => void) | undefined;
+  private allowAction: ((action: Action) => boolean) | undefined;
+  setActionListener(
+    listener: ((action: Action) => void) | undefined,
+    allow?: (action: Action) => boolean
+  ): void {
+    this.allowAction = allow;
+    this.actionListener = listener;
+  }
+  restore(actions: readonly RleAction[]): void {
+    const state = replay(this.maze, actions);
+    this.history = state.history;
+    const now = this.now();
+    // Resume a legal continuation of the minimum replay timeline, never skip its cooldowns.
+    this.lastAttempt = now - (state.minimumTimeMs - state.lastMoveAtMs);
+    this.lastPulse = now - (state.minimumTimeMs - state.lastPulseAtMs);
+    this.recoveredExpansionUntil =
+      this.lastPulse + gameConfig.sonarRangeCells * gameConfig.sonarStepMs;
+    this.snapshot = {
+      ...this.initial(),
+      position: state.position,
+      expanding: now < this.recoveredExpansionUntil,
+      steps: state.steps,
+      attempts: state.steps + state.collisions,
+      pulseCount: state.sonarPulses,
+      phase: state.completed ? 'won' : 'playing',
+      feedback: state.completed ? 'won' : 'ready',
+      imprints: state.imprintedWallIds.map((wallId) => ({
+        wallId,
+        arrivedAtMs: 0,
+      })),
+      mirrors: state.mirrors,
+    };
+  }
   private history = emptyImprintHistory();
   private computer: SonarComputer | undefined;
   setSonarComputer(computer: SonarComputer | undefined): void {
@@ -68,12 +105,16 @@ export class GameController {
   };
   move(direction: Direction): void {
     const now = this.now();
-    const delay = this.snapshot.pulses.some((pulse) => isExpanding(pulse, now))
-      ? Math.ceil(
-          (gameConfig.moveCooldownMs * 100) / gameConfig.sonarMovementPercent
-        )
-      : gameConfig.moveCooldownMs;
+    const delay =
+      now < this.recoveredExpansionUntil ||
+      this.snapshot.pulses.some((pulse) => isExpanding(pulse, now))
+        ? Math.ceil(
+            (gameConfig.moveCooldownMs * 100) / gameConfig.sonarMovementPercent
+          )
+        : gameConfig.moveCooldownMs;
     if (this.snapshot.phase === 'won' || now - this.lastAttempt < delay) return;
+    if (this.allowAction && !this.allowAction({ type: 'move', direction }))
+      return;
     this.lastAttempt = now;
     const result = simulateMove(this.maze, this.snapshot.position, direction);
     this.snapshot = {
@@ -89,6 +130,7 @@ export class GameController {
       phase: result.reachedExit ? 'won' : 'playing',
     };
     this.computer?.prepare(this.snapshot.position);
+    this.actionListener?.({ type: 'move', direction });
     this.listeners.forEach((listener) => listener());
   }
   sendEcho(): boolean {
@@ -98,6 +140,7 @@ export class GameController {
       now - this.lastPulse < gameConfig.sonarCooldownMs
     )
       return false;
+    if (this.allowAction && !this.allowAction({ type: 'sonar' })) return false;
     this.lastPulse = now;
     const origin = { ...this.snapshot.position };
     const pulse: Pulse = {
@@ -145,12 +188,13 @@ export class GameController {
         pulse,
       ],
     };
+    this.actionListener?.({ type: 'sonar' });
     this.listeners.forEach((listener) => listener());
     return true;
   }
   advance(now: number): void {
     let expired = false;
-    let expanding = false;
+    let expanding = now < this.recoveredExpansionUntil;
     for (let i = 0; i < this.snapshot.pulses.length; i++) {
       const pulse = this.snapshot.pulses[i]!;
       if (now >= pulse.startedAtMs + pulseLifetimeMs) expired = true;
@@ -171,6 +215,7 @@ export class GameController {
     this.listeners.forEach((listener) => listener());
   }
   reset(): void {
+    this.recoveredExpansionUntil = -Infinity;
     this.history = emptyImprintHistory();
     this.lastAttempt = -Infinity;
     this.lastPulse = -Infinity;

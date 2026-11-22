@@ -1,3 +1,6 @@
+import { createRunRoutes } from './src/server/runs/runRoutes';
+import { RunService } from './src/server/runs/runService';
+import type { RunStore, UserRuns } from './src/server/runs/runStore';
 import {
   getDailyChallenge,
   type ChallengeStore,
@@ -27,7 +30,65 @@ export default defineConfig({
             return 1;
           },
         };
+        const users = new Map<string, UserRuns>();
+        const runStore: RunStore = {
+          async change(user, operation) {
+            const state = structuredClone(users.get(user) ?? { ranked: {} });
+            const result = operation(state);
+            users.set(user, state);
+            return result;
+          },
+        };
+        const runRoutes = createRunRoutes(
+          () =>
+            new RunService(
+              runStore,
+              () =>
+                getDailyChallenge(
+                  store,
+                  async () => 'pitch-dark-local-only-fixture-v1',
+                  new Date()
+                ),
+              // Keep local browser tests stable when this host's wall clock is adjusted.
+              () => Math.floor(performance.timeOrigin + performance.now())
+            ),
+          () => 'local-preview-user'
+        );
         server.middlewares.use((request, response, next) => {
+          if (request.url?.startsWith('/api/runs/')) {
+            void (async () => {
+              const chunks: Buffer[] = [];
+              let size = 0;
+              for await (const chunk of request) {
+                const value = Buffer.from(chunk);
+                size += value.length;
+                if (size > 128 * 1024) {
+                  response.writeHead(413);
+                  response.end();
+                  return;
+                }
+                chunks.push(value);
+              }
+              const result = await runRoutes.request(
+                'http://local' + request.url!.slice('/api/runs'.length),
+                {
+                  method: request.method ?? 'GET',
+                  ...(request.method === 'GET'
+                    ? {}
+                    : { body: Buffer.concat(chunks) }),
+                }
+              );
+              response.writeHead(
+                result.status,
+                Object.fromEntries(result.headers)
+              );
+              response.end(await result.text());
+            })().catch(() => {
+              response.writeHead(503);
+              response.end();
+            });
+            return;
+          }
           if (request.method === 'GET' && request.url === '/') {
             response.writeHead(302, { Location: '/splash.html' });
             response.end();

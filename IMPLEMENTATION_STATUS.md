@@ -1,5 +1,151 @@
 # Implementation status
 
+## Phase 5 — Ranked runs, replay and recovery (2026-11-22)
+
+**Local milestone complete; stopped at the Phase 5 approval gate.** Phase 6 has
+not started. Live Redis transaction behavior, production clock behavior and
+Reddit webview verification remain pending. No commit, push, upload or publish
+was performed. Journeys remains disabled. Architecture and agent planning
+documents remain ignored and untracked. Earlier entries below are historical.
+
+### Implemented
+
+- Authenticated run issuance uses Devvit request-context identity, server UUIDs,
+  server start/expiry timestamps and a pinned, hash-validated daily layout.
+  One ranked attempt per challenge; practice becomes available only after the
+  ranked attempt ends. Expired and abandoned runs consume the ranked attempt.
+- Pure shared RLE actions merge consecutive moves of the same direction, split
+  at the step limit and never merge across sonar. Replay expands every attempt,
+  including wall collisions, and uses the existing movement, sonar, mirror and
+  Echo Imprint implementations. It computes the route, imprints, collisions,
+  pulses, completion and effective echo cost without client-supplied results.
+- Replay calculates an integer minimum feasible timeline using actual movement
+  cooldowns, sonar cooldowns and slowed movement during propagation, including
+  the option to wait for propagation to finish. Ranked completion requires an
+  exit and at least one pulse. Completion time comes from the server clock.
+- Added `POST /api/runs/start`, `/sync`, `/submit`, `/abandon`, and
+  `GET /api/runs/active`. Responses are not cached. Start uses a retry identifier;
+  sync uses strictly increasing sequences and batch identifiers. Exact duplicate
+  batches return saved state; conflicting identifiers or sequences are rejected.
+  Submission cannot rewrite a checkpoint or overwrite a verified ranked result.
+- The client sends incremental checkpoints targeting 50 actions, preserves a
+  local action tail when storage is available, and resumes the original run ID
+  after reload. Position, permanent imprints and learned mirrors are reconstructed
+  by replay. Restored input cooldowns preserve the server timing lower bound.
+  No client position, score or timing value is accepted as authoritative.
+- Ranked/practice lobby, explicit end-attempt control, checkpoint retry, reload
+  recovery and server-confirmed results reuse the existing game scene and sonar.
+  Lost-response retries retain their identifiers. Visibility changes request a
+  checkpoint; temporary historical rings/fades are not resurrected on reload.
+
+### Limits and failure/recovery behavior
+
+All limits live in `gameConfig.run`: two-hour expiry, 128 KiB actual request-body
+limit, 2,000 compressed entries, 20,000 expanded actions, 500 steps per entry,
+250 pulses, 300,000 estimated replay work units and 1,000 checkpoint batches.
+Preflight validation rejects malformed fields, directions, unsafe integers and
+over-budget logs before replay. Ownership and expiry are checked before replay.
+This bounds replay work; it is not a measured wall-clock execution deadline.
+
+Installed Devvit SDK **0.15.3** supports WATCH/MULTI/SET/EXEC. Implementation was
+checked against installed declarations/source and the official
+[Redis documentation](https://developers.reddit.com/docs/capabilities/server/redis).
+Its transaction `get` queues a command rather than returning a value, so the
+adapter reads through `redis.get` after WATCH and checks EXEC's SET acknowledgement.
+
+- One installation-local key, `runs:user:1:<userId>`, atomically stores current
+  run metadata, action history, checkpoint receipts, ranked attempt markers and
+  verified results. WATCH guards the read/modify/write; a single transactional
+  SET publishes the complete state. No PENDING lock or partial increment chain.
+- Failure before commit leaves the prior record intact. A transaction conflict
+  returns a retryable error. Cleanup attempts DISCARD/UNWATCH as appropriate.
+- Lost acknowledgement after commit is recovered by retrying the same start
+  identifier, checkpoint receipt or submission digest. Duplicate submissions
+  preserve the first result and completion timestamp. Concurrent conflicts can
+  be retried; they cannot overwrite the first ranked result.
+- Invalid owned submission logs end the attempt as rejected; infrastructure or
+  corrupt stored-layout errors fail without consuming an otherwise active run.
+  Expiry is checked on access, not by a background worker. A rejected operation
+  may leave expiry unpersisted until the next successful access, but cannot
+  accept a run past its expiry.
+- Only the current run retains its complete history; ranked summaries remain
+  in the user record. Retention and Redis quota review remain future work.
+- Community aggregates are **not implemented in this phase**. No leaderboard,
+  histogram, wall/walked-cell count, Community Echo or streak increment occurs.
+  Phase 6 must provide atomic or recoverable aggregation and interruption tests;
+  this phase's duplicate-result tests do not establish aggregate correctness.
+
+### Validation
+
+Fresh checks on 2026-11-22 with Node 24.18.0:
+
+- `npm run test:unit`: **108 tests passed in 20 files** (23 new tests). All
+  pre-existing tests, including the original 50 sonar-era tests, are unchanged.
+- `npm run test:types`: passed.
+- `npm run lint`: passed.
+- `npm run build`: passed, including production client/server and sonar worker.
+- `git diff --check`: passed; planning document ignore checks passed.
+
+New tests cover RLE round trips/limits/collision replay, timing and controller
+schedule compatibility, recovery cooldowns, authoritative scoring, ownership,
+expiry and midnight completion, attempt/practice rules, checkpoint ordering,
+lost acknowledgements, conflicting local caches, concurrent starts/submissions,
+payload limits and interrupted transaction stages. Redis tests use a WATCH/CAS
+double; they do not replace a live installation check.
+
+Saved local browser verification from **2026-11-18** (not rerun this session)
+covered a 50-action server checkpoint plus local tail, same-ID reload recovery,
+a verified 65-step route with 53 collisions and one pulse (cost 12), duplicate
+submission, rejected second ranked start, practice and abandonment. Four
+viewports (320x568, 375x667, 430x932, 667x375) had no horizontal overflow and no
+page errors. Evidence: ignored `.cache/phase5/browser-results.json`,
+`resumed.png`, `verified.png` and `traffic.json`.
+
+### Known limitations and unverified behavior
+
+- During local browser checks, wall-clock elapsed time was observed to lag the
+  monotonic input timeline (20.600 seconds versus 22.233 seconds), causing a
+  legitimate run to fail minimum-time validation. The **local Vite adapter only**
+  now uses an epoch-based monotonic clock. The successful saved run took 22.212
+  seconds. Production still uses server `Date.now`; clock adjustment or skew
+  across workers could falsely reject a legitimate run. Live clock behavior must
+  be checked before launch. Validation was not relaxed to hide this issue.
+- SDK transaction methods and return types are verified locally; actual hosted
+  WATCH conflict, lost-response and retry behavior remains unverified. Production
+  secret provisioning, live authentication, Redis persistence and mobile Reddit
+  reloads remain pending. No mobile performance claim is made.
+- If local storage is blocked and a checkpoint has not reached the server,
+  unsynchronized progress can be lost on reload (normally fewer than 50 actions,
+  potentially more during an outage). Server checkpoints remain recoverable.
+- Reload restores permanent gameplay state, not transient visuals. Conservative
+  reconstructed cooldowns may briefly delay input even after a long absence.
+- Local preview persistence is in memory and resets with Vite. It is explicitly
+  tooling, not a production storage fallback. Journeys access is still pending.
+
+### Files changed and manual playtest
+
+- Shared: `src/shared/runs/{actions,replay,types}.ts`,
+  `src/shared/config/gameConfig.ts`, `src/shared/copy.ts`.
+- Server: `src/server/runs/{runRoutes,runService,runStore}.ts`, `src/server/app.ts`.
+- Client: `src/client/game/RunSession.ts`, `src/client/game/GameController.ts`,
+  `src/client/expanded/{DailyGame,GameScreen}.tsx`.
+- Tooling/report: `vite.local.config.ts`, `IMPLEMENTATION_STATUS.md`.
+- Tests: `tests/helpers/runFixture.ts`, `tests/integration/runsApi.test.ts`,
+  `tests/unit/{replay,runService,runSession}.test.ts`.
+
+Separate existing changes to `package.json` and `package-lock.json` adding Codex
+were preserved; they are not part of this Phase 5 implementation.
+
+For a local manual check, run `npm run dev:local`, open the expanded game, start
+ranked, make at least 50 attempts (wall collisions count), then reload. Confirm
+the same run ID and recovered position. Use sonar and finish; confirm the server
+result and unavailable second ranked attempt. Start practice and end it. Check
+retry/reload behavior with a temporary network interruption. The corresponding
+authenticated Reddit checks must wait for an explicitly authorized deployment.
+
+**Next:** owner review at Phase 5, then Phase 6 community aggregation/rendering.
+Suggested commit message: `feat: add authoritative ranked runs and checkpoint recovery`.
+
 ## Phase 4 — Deterministic daily challenge (2026-11-18)
 
 **Local implementation complete; stopped at a committable milestone as requested.**

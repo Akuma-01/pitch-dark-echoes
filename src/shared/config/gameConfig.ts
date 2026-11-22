@@ -1,4 +1,17 @@
 export const gameConfig = {
+  run: {
+    requestTimeoutMs: 10000,
+    maxDurationMs: 2 * 60 * 60 * 1000,
+    maxActions: 20000,
+    maxEntries: 2000,
+    maxRleSteps: 500,
+    maxPulses: 250,
+    maxReplayOperations: 300000,
+    maxPayloadBytes: 128 * 1024,
+    checkpointActions: 50,
+    maxBatches: 1000,
+    collisionsPerEcho: 5,
+  },
   // Frozen v1 parameters: introduce a new version rather than changing published layouts.
   dailyV1: {
     width: 10,

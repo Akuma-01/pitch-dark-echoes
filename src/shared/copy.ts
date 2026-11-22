@@ -1,5 +1,31 @@
 export const copy = {
   title: 'Pitch Dark: Echoes',
+  signIn: 'Sign in to Reddit to start or resume a run.',
+  reloadRun: 'Reload saved run',
+  rankedRules:
+    'One ranked attempt today. Use at least one echo. Ending or letting it expire counts as an unfinished attempt.',
+  startRanked: 'Start ranked attempt',
+  startPractice: 'Start practice',
+  endAttempt: 'End attempt',
+  verifying: 'Checking your run…',
+  verified: 'Run verified',
+  runEnded: 'Attempt ended',
+  expiredRun: 'Time ran out. This attempt has ended without a result.',
+  rejectedRun:
+    'This attempt ended without a verified result. You can play again in practice.',
+  runRequestFailed: 'The run could not be loaded or saved. Please retry.',
+  runConflict:
+    'Another checkpoint differs from this session. Reload to recover it.',
+  runLimit: 'Run limit reached. End this attempt to play again in practice.',
+  syncFailed: 'Progress could not sync. Keep this page open and retry saving.',
+  submitFailed: 'Verification could not finish. Retry with this same run.',
+  retrySave: 'Retry saving',
+  retrySubmit: 'Retry verification',
+  rankedLabel: 'Ranked attempt',
+  practiceLabel: 'Practice · no community contribution',
+  resultSummary: (cost: number, collisions: number, time: number) =>
+    `Echo cost ${cost} · ${collisions} collisions · ${Math.ceil(time / 1000)} seconds`,
+
   dailyTitle: 'Daily echoes',
   dailyPreview: 'Daily maze · unranked preview',
   dailyUnavailable: 'Today’s maze is unavailable. Please try again later.',

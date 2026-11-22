@@ -1,3 +1,4 @@
+import type { RunSession } from '../game/RunSession';
 import type { CompactMaze } from '../../shared/maze/compactMaze';
 import { gameConfig } from '../../shared/config/gameConfig';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
@@ -16,21 +17,40 @@ import { usePreferences } from '../game/usePreferences';
 export function GameScreen({
   maze,
   label,
+  session,
 }: {
   maze?: CompactMaze;
   label?: string;
+  session?: RunSession;
 }) {
-  const [controller] = useState(
-    () =>
-      new GameController(maze ?? toCompactMaze(createMirrorMaze()), () =>
-        performance.now()
-      )
-  );
+  const [controller] = useState(() => {
+    const game = new GameController(
+      maze ?? toCompactMaze(createMirrorMaze()),
+      () => performance.now()
+    );
+    if (session?.actions.length) game.restore(session.actions);
+    return game;
+  });
   const snapshot = useSyncExternalStore(
     controller.subscribe,
     controller.getSnapshot
   );
   const preferences = usePreferences();
+  useEffect(() => {
+    if (!session) return;
+    controller.setActionListener(session.record, session.canRecord);
+    const hide = () => {
+      if (document.hidden) void session.flush(true);
+    };
+    document.addEventListener('visibilitychange', hide);
+    return () => {
+      controller.setActionListener(undefined);
+      document.removeEventListener('visibilitychange', hide);
+    };
+  }, [controller, session]);
+  useEffect(() => {
+    if (session && snapshot.phase === 'won') void session.submit();
+  }, [session, snapshot.phase]);
   const audio = useRef<AudioEngine | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const screen = useRef<HTMLElement>(null);
@@ -74,7 +94,11 @@ export function GameScreen({
       const now = performance.now();
       controller.advance(now);
       renderer.draw(controller.getSnapshot(), now, preferences.reducedMotion);
-      if (controller.getSnapshot().pulses.length) schedule();
+      if (
+        controller.getSnapshot().pulses.length ||
+        controller.getSnapshot().expanding
+      )
+        schedule();
     };
     const visibility = () => {
       if (document.hidden) {
@@ -116,6 +140,10 @@ export function GameScreen({
     }
   }
   function restart() {
+    if (session) {
+      void session.abandon();
+      return;
+    }
     audio.current?.silence();
     controller.reset();
     screen.current?.focus({ preventScroll: true });
@@ -165,7 +193,9 @@ export function GameScreen({
           <h1>{copy.title}</h1>
           <p>{label ?? copy.prototype}</p>
         </div>
-        <button onClick={restart}>{copy.reset}</button>
+        <button onClick={restart}>
+          {session ? copy.endAttempt : copy.reset}
+        </button>
       </header>
       <div className="game-content">
         <div className="board-area">
@@ -223,9 +253,9 @@ export function GameScreen({
               <h2 ref={resultHeading} tabIndex={-1}>
                 {copy.won}
               </h2>
-              <p>{copy.wonNote}</p>
+              <p>{session ? copy.verifying : copy.wonNote}</p>
               <button className="primary" onClick={restart}>
-                {copy.restart}
+                {session ? copy.endAttempt : copy.restart}
               </button>
             </section>
           ) : (

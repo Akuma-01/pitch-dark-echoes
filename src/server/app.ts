@@ -1,3 +1,6 @@
+import { createRunRoutes } from './runs/runRoutes';
+import { RunService } from './runs/runService';
+import { redisRunStore } from './runs/runStore';
 import { getDailyChallenge } from './challenge/challengeRepository';
 import { ChallengeConfigurationError } from './challenge/generateChallenge';
 import { Hono } from 'hono';
@@ -9,6 +12,20 @@ import type { BootstrapResponse } from '../shared/types/api';
 import { telemetryConfig } from '../shared/config/telemetryConfig';
 
 export const app = new Hono();
+app.route(
+  '/api/runs',
+  createRunRoutes(
+    () =>
+      new RunService(redisRunStore(redis), () =>
+        getDailyChallenge(
+          redis,
+          () => settings.get('MAZE_SEED_SECRET'),
+          new Date()
+        )
+      ),
+    () => context.userId
+  )
+);
 
 app.get('/api/bootstrap', (c) =>
   c.json<BootstrapResponse>({ mode: 'sonar-prototype' })

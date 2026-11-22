@@ -1,4 +1,6 @@
 export const gameConfig = {
+  community: { minFullDay: 3, echoTarget: 20 },
+  chamberV1: { seed: 43581, width: 14, height: 14, mirrorCount: 10 },
   run: {
     requestTimeoutMs: 10000,
     maxDurationMs: 2 * 60 * 60 * 1000,

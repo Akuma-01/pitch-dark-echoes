@@ -26,6 +26,39 @@ export const copy = {
   resultSummary: (cost: number, collisions: number, time: number) =>
     `Echo cost ${cost} · ${collisions} collisions · ${Math.ceil(time / 1000)} seconds`,
 
+  communityEcho: 'Community Echo',
+  chamberProgress: 'Forgotten Chamber unlock progress',
+  echoProgress: (total: number, target: number, days: number) =>
+    `${total} verified echoes · target ${target} · ${days} days played`,
+  daySignal: (date: string, count: number, walls: number) =>
+    `${date} UTC · ${count} verified runs · ${walls} walls remembered`,
+  silentDay: (date: string) =>
+    `${date} UTC · The passage is quiet. Send the first echo.`,
+  chamberOpen: 'The Forgotten Chamber is open.',
+  enterChamber: 'Enter Forgotten Chamber',
+  chamberLabel: 'Forgotten Chamber · unranked',
+  chamberWon: 'Chamber exit found.',
+  returnDaily: 'Return to daily maze',
+  refresh: 'Refresh signal',
+  retryCommunity: 'Retry community signal',
+  listening: 'Listening for community echoes…',
+  mapTitle: 'Community Map',
+  today: 'Today',
+  latest: 'Latest full day',
+  mapDay: (date: string, fallback: boolean) =>
+    `${date} UTC${fallback ? ' · Latest full day' : ''}`,
+  mapLegend:
+    'Shaded cells show foot traffic. Thick cyan lines are your imprints. Thin green lines are community imprints.',
+  mapCounts: (walls: number, cells: number) =>
+    `Community map with ${walls} imprinted walls and ${cells} walked cells.`,
+  leaderboard: 'Top five',
+  echoDistribution: 'Echo cost distribution',
+  costCount: (cost: string, count: number) => `Cost ${cost} · ${count} runs`,
+  rankRow: (id: string, cost: number, pulses: number, ms: number) =>
+    `${id} · cost ${cost} · ${pulses} pulses · ${(ms / 1000).toFixed(1)} s`,
+  yourRank: (rank: number, percent: number) =>
+    `Your rank: ${rank}. Your cost matched or beat ${percent}% of runs.`,
+  streak: (days: number) => `Current streak: ${days} days`,
   dailyTitle: 'Daily echoes',
   dailyPreview: 'Daily maze · unranked preview',
   dailyUnavailable: 'Today’s maze is unavailable. Please try again later.',

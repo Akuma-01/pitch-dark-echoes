@@ -332,3 +332,40 @@ h2 {
     --transition-duration: 0ms;
   }
 }
+
+.community-panel {
+  display: grid;
+  gap: var(--s2);
+  width: 100%;
+  padding-block: var(--s3);
+  min-width: 0;
+}
+.community-panel canvas {
+  width: 100%;
+  max-width: 420px;
+  height: auto;
+  background: var(--ink);
+  border: var(--line) solid var(--imprint);
+}
+.community-panel progress,
+.community-panel meter {
+  accent-color: var(--community);
+  max-width: 100%;
+}
+.community-panel button {
+  justify-self: start;
+}
+.day-buttons {
+  display: flex;
+  gap: var(--s2);
+  flex-wrap: wrap;
+}
+.day-buttons [aria-pressed='true'] {
+  border-color: var(--phosphor);
+  color: var(--phosphor);
+}
+.community-panel ol,
+.community-panel ul {
+  margin: 0;
+  padding-inline-start: var(--s6);
+}

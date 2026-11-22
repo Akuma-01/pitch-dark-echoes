@@ -1,5 +1,85 @@
 # Implementation status
 
+## Phase 6 — Community Map and Forgotten Chamber (2026-11-22)
+
+**Local acceptance checks pass. Ready for milestone review.** Each verified
+ranked player contributes once per daily challenge. The inline preview shows
+dated counts and cumulative Echo progress. A current-day ranked completion
+unlocks the exact map, with wall intensity, personal imprints and a route
+heatmap. Results include a cost histogram, percentile, top five with a time
+tie-break, personal rank outside the top five, and a streak by UTC challenge
+date. Yesterday's streak remains current until the player misses a full day.
+
+The default view selects the most recent day with at least three completions,
+or today if none qualifies. Players can select today explicitly. The cumulative
+target is 20 verified completions. Crossing it permanently opens a separate
+14×14 fixed-seed mirrored maze, playable without spending a ranked attempt.
+Daily and Chamber gameplay reuse the existing controller, worker and renderer.
+
+**Storage and recovery.** The installation stores a daily snapshot of unique
+wall/cell counts, standings and histogram, plus a compact index of daily counts,
+cumulative Echo and the permanent unlock. The user's ranked record holds the
+result and its contribution marker. Streaks derive from those ranked records.
+The adapter watches the user, affected daily keys and index before reading
+their values. It queues a single atomic MSET covering every changed key, then
+requires one successful EXEC reply. Installed Devvit Redis 0.15.3 supplies
+transaction-bound WATCH and MSET. The adapter uses installation-scoped reads.
+[Devvit Redis transactions](https://developers.reddit.com/docs/capabilities/server/redis)
+
+- An interruption during reads, contribution calculation, queuing, or before
+  EXEC leaves the prior state intact. A watch conflict returns a retryable
+  service error. A repeated submission re-reads the committed state.
+- A lost response after EXEC leaves the verified result, marker and all
+  aggregates present. Retry returns the saved result and skips the contribution.
+  Practice, abandonment and rejected submissions add zero.
+- Verified records from Phase 5 are included on their owner's next successful
+  run-store operation, including the normal expanded-view load. Until those
+  players revisit, community totals can omit their historical results.
+- Daily snapshots and the index have no expiry. Snapshot size grows with daily
+  participation, and concurrent finishers contend on the index. Validate hosted
+  transaction latency and Redis quotas before a high-traffic deployment.
+
+**Validation.** On Node 24.18.0, `npm run test:unit` passed **124 tests in
+22 files**. All 108 previous tests remain. Type checks (`npm run test:types`),
+lint and the production build passed. Sixteen new tests cover failure injection,
+concurrent writers and retries, unique geometry counts, practice and day gates,
+legacy results, fallback, rankings, streaks, Chamber unlock and Canvas fallback.
+
+A local Chromium playthrough at 375×667 verified two sonar pulses and a daily
+completion, opened the exact map, selected today and reloaded with OffscreenCanvas
+disabled. The map drew pixels on both paths, with 7 imprinted walls, 77 walked
+cells, zero page errors and no horizontal overflow. A desktop microbenchmark
+using this map and a pixel read per iteration took 29.1 ms for 150 direct draws
+and 13.1 ms for 150 cached composites, excluding initial layer creation. The UI
+caches the map for resize, then repaints when data changes. These measurements
+cover repeated drawing only. Reddit mobile performance and compatibility are
+pending, as are hosted Redis conflict semantics and server clock verification.
+
+**Changed files**
+
+- Server storage and routes in `src/server/community/{community,routes}.ts`,
+  `src/server/runs/runStore.ts` and `src/server/app.ts`.
+- Shared response types, configuration, Chamber generation and copy in
+  `src/shared/community/types.ts`, `src/shared/config/gameConfig.ts`,
+  `src/shared/challenge/generateMaze.ts` and `src/shared/copy.ts`.
+- UI and map layers in `src/client/community/{Community.tsx,mapLayer.ts}`,
+  `src/client/inline/InlineApp.tsx`, `src/client/expanded/{DailyGame,GameScreen}.tsx`
+  and `src/client/styles/global.css`.
+- Local adapter in `vite.local.config.ts`, transaction double in
+  `tests/helpers/runFixture.ts`, and coverage in
+  `tests/integration/community.test.ts` and `tests/unit/communityCanvas.test.ts`.
+
+**Pending live playtest.** On the next authorized playtest build, use three
+accounts on the same daily maze. Check the preview before playing, finish ranked
+with different imprints, compare wall brightness and routes, reload, then finish
+practice and confirm unchanged totals. Retry a submission during a concurrent
+finish. Verify the day toggle after rollover, then reach the configured Chamber
+threshold with real completions and confirm that both mazes remain playable.
+Repeat map viewing and resizing in iOS and Android Reddit webviews.
+
+Phase 7 UX and mobile polish is next. Journeys remains disabled and deployment
+is pending. Suggested commit message: `feat: aggregate verified runs and unlock the community map`.
+
 ## Phase 5 — Ranked runs, replay and recovery (2026-11-22)
 
 **Local milestone complete; stopped at the Phase 5 approval gate.** Phase 6 has

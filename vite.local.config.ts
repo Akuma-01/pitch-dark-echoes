@@ -1,3 +1,12 @@
+import { communityRoutes } from './src/server/community/routes';
+import {
+  indexKey,
+  dayKey,
+  userKey,
+  emptyDay,
+  emptyIndex,
+  contribute,
+} from './src/server/community/community';
 import { createRunRoutes } from './src/server/runs/runRoutes';
 import { RunService } from './src/server/runs/runService';
 import type { RunStore, UserRuns } from './src/server/runs/runStore';
@@ -30,11 +39,26 @@ export default defineConfig({
             return 1;
           },
         };
+        const summary = emptyIndex();
+        const days = new Map<string, ReturnType<typeof emptyDay>>();
         const users = new Map<string, UserRuns>();
         const runStore: RunStore = {
           async change(user, operation) {
             const state = structuredClone(users.get(user) ?? { ranked: {} });
             const result = operation(state);
+            for (const entry of Object.values(state.ranked)) {
+              if (
+                entry.result &&
+                entry.status === 'verified' &&
+                !entry.contributed
+              ) {
+                const key = dayKey(entry.result.challengeId.split(':')[0]!);
+                const day = days.get(key) ?? emptyDay();
+                contribute(summary, day, entry.result);
+                days.set(key, day);
+                entry.contributed = true;
+              }
+            }
             users.set(user, state);
             return result;
           },
@@ -54,7 +78,40 @@ export default defineConfig({
             ),
           () => 'local-preview-user'
         );
+        const community = communityRoutes(
+          () => ({
+            async get(key) {
+              if (key === indexKey) return JSON.stringify(summary);
+              if (key === userKey('local-preview-user'))
+                return JSON.stringify(users.get('local-preview-user'));
+              return JSON.stringify(days.get(key));
+            },
+          }),
+          () => 'local-preview-user'
+        );
         server.middlewares.use((request, response, next) => {
+          if (
+            request.url &&
+            /^\/api\/(community\/|leaderboard|player\/streak)/.test(request.url)
+          ) {
+            void Promise.resolve(
+              community.request('http://local' + request.url.slice(4), {
+                method: request.method ?? 'GET',
+              })
+            )
+              .then(async (result) => {
+                response.writeHead(
+                  result.status,
+                  Object.fromEntries(result.headers)
+                );
+                response.end(await result.text());
+              })
+              .catch(() => {
+                response.writeHead(503);
+                response.end();
+              });
+            return;
+          }
           if (request.url?.startsWith('/api/runs/')) {
             void (async () => {
               const chunks: Buffer[] = [];

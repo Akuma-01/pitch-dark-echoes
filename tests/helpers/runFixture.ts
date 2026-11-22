@@ -21,23 +21,34 @@ export class RedisRunDouble implements RedisRuns {
   }
   async watch(key: string) {
     this.fail('watch');
-    const version = this.versions.get(key) ?? 0;
-    let queued: string | undefined;
+    const watched = new Map([[key, this.versions.get(key) ?? 0]]);
+    let queued: Record<string, string> | undefined;
     const self = this;
     return {
+      async watch(...keys: string[]) {
+        self.fail('watch-community');
+        for (const k of keys) watched.set(k, self.versions.get(k) ?? 0);
+      },
+      async mSet(values: Record<string, string>) {
+        self.fail('mset');
+        queued = values;
+      },
       async multi() {
         self.fail('multi');
       },
       async set(_key: string, value: string) {
         self.fail('set');
-        queued = value;
+        queued = { [_key]: value };
       },
       async exec() {
         self.fail('exec-before');
-        if ((self.versions.get(key) ?? 0) !== version) return [];
+        if ([...watched].some(([k, v]) => (self.versions.get(k) ?? 0) !== v))
+          return [];
         if (queued === undefined) throw Error('missing write');
-        self.values.set(key, queued);
-        self.versions.set(key, version + 1);
+        for (const [k, v] of Object.entries(queued)) {
+          self.values.set(k, v);
+          self.versions.set(k, (self.versions.get(k) ?? 0) + 1);
+        }
         self.fail('exec-after');
         return ['OK'];
       },

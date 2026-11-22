@@ -95,7 +95,26 @@ export function validateGeneratedMaze(maze: CompactMaze): {
 
 // Version 1 is frozen: any algorithm/balance change requires a new generator version.
 export function generateMazeV1(seed: number, challengeId: string): CompactMaze {
-  const { width, height, mirrorCount } = gameConfig.dailyV1;
+  const maze = carveMaze(seed, challengeId, gameConfig.dailyV1);
+  validateGeneratedMaze(maze);
+  return maze;
+}
+export function generateChamber() {
+  return carveMaze(
+    gameConfig.chamberV1.seed,
+    'chamber:v1',
+    gameConfig.chamberV1
+  );
+}
+function carveMaze(
+  seed: number,
+  challengeId: string,
+  {
+    width,
+    height,
+    mirrorCount,
+  }: { width: number; height: number; mirrorCount: number }
+): CompactMaze {
   const maze: CompactMaze = {
     challengeId,
     generatorVersion: 1,
@@ -158,6 +177,6 @@ export function generateMazeV1(seed: number, challengeId: string): CompactMaze {
     maze.cells[index]! |=
       open === 9 || open === 6 ? MIRROR_FORWARD : MIRROR_BACKWARD;
   }
-  validateGeneratedMaze(placed);
+  validateCompactMaze(placed);
   return placed;
 }

@@ -1,3 +1,4 @@
+import { CommunitySignal } from '../community/Community';
 import { useEffect, useState } from 'react';
 import { requestExpandedMode } from '@devvit/web/client';
 import { copy } from '../../shared/copy';
@@ -33,13 +34,9 @@ export function InlineApp() {
           {copy.play}
         </button>
         {failed && <p role="alert">{copy.expandError}</p>}
-        <p className="small muted">
-          {copy.prototype}. {copy.prototypeNote}
-        </p>
       </div>
       <footer>
-        <p>{copy.community}</p>
-        <p className="small muted">{copy.communityNote}</p>
+        <CommunitySignal />
       </footer>
     </main>
   );

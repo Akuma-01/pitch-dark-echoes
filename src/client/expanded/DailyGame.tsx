@@ -1,3 +1,5 @@
+import { CommunitySignal, CommunityResults } from '../community/Community';
+import type { SerializedMaze } from '../../shared/challenge/dailyChallenge';
 import { useEffect, useState } from 'react';
 import { decodeMaze } from '../../shared/challenge/dailyChallenge';
 import type {
@@ -11,6 +13,7 @@ import { SignalMark } from '../components/SignalMark';
 import { RunRequestError, RunSession, runRequest } from '../game/RunSession';
 
 export function DailyGame() {
+  const [chamber, setChamber] = useState<SerializedMaze>();
   const [ready, setReady] = useState(false),
     [attempt, setAttempt] = useState(0),
     [error, setError] = useState('');
@@ -63,6 +66,21 @@ export function DailyGame() {
       setStarting(false);
     }
   }
+  if (chamber)
+    return (
+      <>
+        <GameScreen
+          maze={decodeMaze(chamber)}
+          label={copy.chamberLabel}
+          wonNote={copy.chamberWon}
+        />
+        <div className="screen">
+          <button onClick={() => setChamber(undefined)}>
+            {copy.returnDaily}
+          </button>
+        </div>
+      </>
+    );
   if (run?.status === 'active' && session)
     return (
       <>
@@ -72,6 +90,9 @@ export function DailyGame() {
           label={run.mode === 'ranked' ? copy.rankedLabel : copy.practiceLabel}
           session={session}
         />
+        <div className="screen">
+          <CommunitySignal open={setChamber} />
+        </div>
         {error && (
           <div className="screen" role="alert">
             <p>{error}</p>
@@ -140,6 +161,7 @@ export function DailyGame() {
               </p>
             </section>
           )}
+          {run && <CommunityResults />}
           <p>{copy.rankedRules}</p>
           <button
             className="primary"
@@ -150,6 +172,7 @@ export function DailyGame() {
           </button>
         </>
       )}
+      <CommunitySignal open={setChamber} />
     </main>
   );
 }

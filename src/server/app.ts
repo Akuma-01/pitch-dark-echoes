@@ -1,3 +1,4 @@
+import { communityRoutes } from './community/routes';
 import { createRunRoutes } from './runs/runRoutes';
 import { RunService } from './runs/runService';
 import { redisRunStore } from './runs/runStore';
@@ -12,6 +13,13 @@ import type { BootstrapResponse } from '../shared/types/api';
 import { telemetryConfig } from '../shared/config/telemetryConfig';
 
 export const app = new Hono();
+app.route(
+  '/api',
+  communityRoutes(
+    () => redis,
+    () => context.userId
+  )
+);
 app.route(
   '/api/runs',
   createRunRoutes(

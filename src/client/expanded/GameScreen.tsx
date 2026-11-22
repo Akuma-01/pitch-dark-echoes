@@ -17,10 +17,12 @@ import { usePreferences } from '../game/usePreferences';
 export function GameScreen({
   maze,
   label,
+  wonNote,
   session,
 }: {
   maze?: CompactMaze;
   label?: string;
+  wonNote?: string;
   session?: RunSession;
 }) {
   const [controller] = useState(() => {
@@ -253,7 +255,7 @@ export function GameScreen({
               <h2 ref={resultHeading} tabIndex={-1}>
                 {copy.won}
               </h2>
-              <p>{session ? copy.verifying : copy.wonNote}</p>
+              <p>{session ? copy.verifying : (wonNote ?? copy.wonNote)}</p>
               <button className="primary" onClick={restart}>
                 {session ? copy.endAttempt : copy.restart}
               </button>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { copy } from '../../shared/copy';
 import type {
   CommunityMap,
@@ -92,9 +92,14 @@ export function CommunitySignal({
     </section>
   );
 }
-function MapCanvas({ map }: { map: CommunityMap }) {
+type MapReveal = { takeReveal: () => boolean; reducedMotion: boolean };
+function MapCanvas({
+  map,
+  takeReveal,
+  reducedMotion,
+}: { map: CommunityMap } & MapReveal) {
   const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const canvas = ref.current,
       ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
@@ -115,10 +120,12 @@ function MapCanvas({ map }: { map: CommunityMap }) {
       ctx.drawImage(layer.canvas, 0, 0, width, width);
     }
     composite();
+    if (reducedMotion) canvas.classList.remove('map-unlock');
+    if (takeReveal() && !reducedMotion) canvas.classList.add('map-unlock');
     const observer = new ResizeObserver(composite);
     observer.observe(canvas);
     return () => observer.disconnect();
-  }, [map]);
+  }, [map, takeReveal, reducedMotion]);
   return (
     <canvas
       ref={ref}
@@ -132,7 +139,7 @@ function MapCanvas({ map }: { map: CommunityMap }) {
     />
   );
 }
-export function CommunityResults() {
+export function CommunityResults(reveal: MapReveal) {
   const [choice, setChoice] = useState<'latest' | 'today'>('latest');
   const map = useResource<CommunityMap>('community/map?day=' + choice);
   const board = useResource<Leaderboard>('leaderboard?day=' + choice);
@@ -159,7 +166,7 @@ export function CommunityResults() {
           </button>
         ))}
       </div>
-      <MapCanvas map={data} />
+      <MapCanvas map={data} {...reveal} />
       <p>{copy.mapLegend}</p>
       {ranks && ranks.date === data.date && (
         <>

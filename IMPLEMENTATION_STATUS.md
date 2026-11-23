@@ -1,5 +1,38 @@
 # Implementation status
 
+## Phase 7 milestone — Community Map unlock reveal (2026-11-23)
+
+A verified ranked finish reveals the drawn Community Map with one 240 ms CSS
+opacity fade using the existing easing token. The run session marks the unlock,
+and the canvas consumes it after its first successful composite. Day changes,
+resizes and restored result screens display the map directly. Practice and
+unfinished runs do not trigger the reveal.
+
+The expanded app owns the player's motion preference throughout gameplay and
+results. System reduced motion or the in-game Reduce motion setting displays the
+map immediately, including when storage is unavailable during play.
+
+Changed files: `src/client/expanded/{DailyGame,GameScreen}.tsx`,
+`src/client/community/Community.tsx`, `src/client/styles/global.css`,
+`tests/browser/map-reveal.mjs`, and this report.
+
+Validation: 124 Vitest tests passed. Type checks, lint, production build and
+diff checks passed. The new Chromium regression completed a fresh local ranked
+run in each of three scenarios: normal motion (one 240 ms animation), OS reduced
+motion (zero animations), and player-selected reduced motion with storage writes
+blocked (zero animations). Every scenario switched days and reloaded the result,
+checked for additional animation starts and confirmed final canvas opacity.
+
+For a manual playtest, complete today's ranked maze, watch the map appear, then
+switch days and reopen the result. On a fresh attempt with Reduce motion enabled,
+check that the map appears immediately. The automated equivalent runs via
+`node tests/browser/map-reveal.mjs` with external Playwright and Chromium as in
+the preceding milestone. It starts its own local preview servers.
+
+Live Reddit webview motion review, result sharing and the remaining Phase 7 UX
+work are pending. Journeys remains disabled.
+Suggested commit: `feat: reveal the community map after a verified ranked finish`.
+
 ## Phase 7 milestone — Phone board and ranked end control (2026-11-22)
 
 The daily board now measures 268×268 CSS px on a 320×568 viewport (previously

@@ -1,6 +1,6 @@
 import { CommunitySignal, CommunityResults } from '../community/Community';
 import type { SerializedMaze } from '../../shared/challenge/dailyChallenge';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { decodeMaze } from '../../shared/challenge/dailyChallenge';
 import type {
   ActiveResponse,
@@ -8,11 +8,25 @@ import type {
   RunMode,
 } from '../../shared/runs/types';
 import { copy } from '../../shared/copy';
+import { usePreferences } from '../game/usePreferences';
 import { GameScreen } from './GameScreen';
 import { SignalMark } from '../components/SignalMark';
 import { RunRequestError, RunSession, runRequest } from '../game/RunSession';
 
 export function DailyGame() {
+  const preferences = usePreferences();
+  const pendingMapReveal = useRef(false);
+  // Restored terminal results arrive through /active, independently of this callback.
+  function finishSession(next: PublicRun) {
+    pendingMapReveal.current =
+      next.mode === 'ranked' && next.status === 'verified';
+    setRun(next);
+  }
+  const takeMapReveal = useCallback(() => {
+    const pending = pendingMapReveal.current;
+    pendingMapReveal.current = false;
+    return pending;
+  }, []);
   const [chamber, setChamber] = useState<SerializedMaze>();
   const [ready, setReady] = useState(false),
     [attempt, setAttempt] = useState(0),
@@ -30,7 +44,7 @@ export function DailyGame() {
         setRun(data.run);
         setAvailable(data.rankedAvailable);
         if (data.run?.status === 'active')
-          setSession(new RunSession(data.run, setRun, setError));
+          setSession(new RunSession(data.run, finishSession, setError));
         setReady(true);
         setError('');
       })
@@ -55,8 +69,9 @@ export function DailyGame() {
         mode,
         requestId: startId,
       });
+      pendingMapReveal.current = false;
       setRun(next);
-      setSession(new RunSession(next, setRun, setError));
+      setSession(new RunSession(next, finishSession, setError));
       setAvailable(false);
       setError('');
       setStartId(crypto.randomUUID());
@@ -70,6 +85,7 @@ export function DailyGame() {
     return (
       <>
         <GameScreen
+          preferences={preferences}
           maze={decodeMaze(chamber)}
           label={copy.chamberLabel}
           wonNote={copy.chamberWon}
@@ -86,6 +102,7 @@ export function DailyGame() {
       <>
         <GameScreen
           key={run.runId}
+          preferences={preferences}
           maze={decodeMaze(run.challenge.maze)}
           label={run.mode === 'ranked' ? copy.rankedLabel : copy.practiceLabel}
           session={session}
@@ -162,7 +179,12 @@ export function DailyGame() {
               </p>
             </section>
           )}
-          {run && <CommunityResults />}
+          {run && (
+            <CommunityResults
+              takeReveal={takeMapReveal}
+              reducedMotion={preferences.reducedMotion}
+            />
+          )}
           <p>{copy.rankedRules}</p>
           <button
             className="primary"

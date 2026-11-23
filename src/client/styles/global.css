@@ -329,7 +329,6 @@ h2 {
 @media (prefers-reduced-motion: reduce) {
   :root {
     --feedback-duration: 0ms;
-    --transition-duration: 0ms;
   }
 }
 
@@ -339,6 +338,18 @@ h2 {
   width: 100%;
   padding-block: var(--s3);
   min-width: 0;
+}
+/* The game resolves the OS preference and the player's override before applying this class. */
+.map-unlock {
+  animation: map-unlock var(--transition-duration) var(--ease);
+}
+@keyframes map-unlock {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 .community-panel canvas {
   width: 100%;

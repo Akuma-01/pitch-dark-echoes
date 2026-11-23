@@ -13,10 +13,11 @@ import { SonarComputer } from '../game/SonarComputer';
 import { movementKey } from '../game/keyboard';
 import { reportReady } from '../telemetry/ready';
 import { AudioEngine } from '../audio/AudioEngine';
-import { usePreferences } from '../game/usePreferences';
+import type { usePreferences } from '../game/usePreferences';
 
 export function GameScreen({
   maze,
+  preferences,
   label,
   wonNote,
   verificationFailed,
@@ -24,6 +25,7 @@ export function GameScreen({
   session,
 }: {
   maze?: CompactMaze;
+  preferences: ReturnType<typeof usePreferences>;
   label?: string;
   wonNote?: string;
   verificationFailed?: boolean;
@@ -42,7 +44,6 @@ export function GameScreen({
     controller.subscribe,
     controller.getSnapshot
   );
-  const preferences = usePreferences();
   useEffect(() => {
     if (!session) return;
     controller.setActionListener(session.record, session.canRecord);

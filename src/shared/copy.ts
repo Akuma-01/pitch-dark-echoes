@@ -1,3 +1,13 @@
+import type { RunMode } from './runs/types';
+const counted = (n: number, singular: string, plural: string) =>
+  `${n} ${n === 1 ? singular : plural}`;
+const elapsed = (ms: number) => {
+  const seconds = Math.ceil(ms / 1000);
+  return [Math.floor(seconds / 60), seconds % 60]
+    .map((n) => String(n).padStart(2, '0'))
+    .join(':');
+};
+
 export const copy = {
   title: 'Pitch Dark: Echoes',
   signIn: 'Sign in to Reddit to start or resume a run.',
@@ -14,7 +24,6 @@ export const copy = {
   endFailed: 'Could not confirm the end of this attempt. Try again.',
   endAttempt: 'End attempt',
   verifying: 'Checking your run…',
-  verified: 'Run verified',
   runEnded: 'Attempt ended',
   expiredRun: 'Time ran out. This attempt has ended without a result.',
   rejectedRun:
@@ -29,17 +38,36 @@ export const copy = {
   retrySubmit: 'Retry verification',
   rankedLabel: 'Ranked attempt',
   practiceLabel: 'Practice · no community contribution',
+  copyResult: 'Copy result',
+  copied: 'Result copied.',
+  manualCopy: 'Select and copy your result:',
+  compareRuns: 'Compare runs',
+  firstFinisher: 'First verified finish for this challenge.',
+  shareResult: (
+    date: string,
+    mode: RunMode,
+    pulses: number,
+    collisions: number,
+    cost: number,
+    time: number
+  ) =>
+    `Pitch Dark: Echoes — ${date} UTC
+${mode === 'ranked' ? 'Ranked' : 'Practice'} escape
+Echoes: ${pulses} · Collisions: ${collisions}
+Echo cost: ${cost} · Time: ${elapsed(time)}`,
   resultSummary: (cost: number, collisions: number, time: number) =>
-    `Echo cost ${cost} · ${collisions} collisions · ${Math.ceil(time / 1000)} seconds`,
-
+    `Echo cost ${cost} · ${counted(collisions, 'collision', 'collisions')} · ${elapsed(time)}`,
+  datedTitle: (title: string, date: string) => `${title} · ${date} UTC`,
   communityEcho: 'Community Echo',
   chamberProgress: 'Forgotten Chamber unlock progress',
   echoProgress: (total: number, target: number, days: number) =>
-    `${total} verified echoes · target ${target} · ${days} days played`,
+    total >= target
+      ? `${counted(total, 'verified finish', 'verified finishes')} · ${counted(days, 'day', 'days')} played`
+      : `Forgotten Chamber · ${total} of ${target} verified finishes · ${counted(days, 'day', 'days')} played`,
   daySignal: (date: string, count: number, walls: number) =>
-    `${date} UTC · ${count} verified runs · ${walls} walls remembered`,
+    `${date} UTC · ${counted(count, 'verified run', 'verified runs')} · ${counted(walls, 'wall', 'walls')} remembered`,
   silentDay: (date: string) =>
-    `${date} UTC · The passage is quiet. Send the first echo.`,
+    `${date} UTC · The passage is quiet. Be the first to finish.`,
   chamberOpen: 'The Forgotten Chamber is open.',
   enterChamber: 'Enter Forgotten Chamber',
   chamberLabel: 'Forgotten Chamber · unranked',
@@ -59,22 +87,22 @@ export const copy = {
     `Community map with ${walls} imprinted walls and ${cells} walked cells.`,
   leaderboard: 'Top five',
   echoDistribution: 'Echo cost distribution',
-  costCount: (cost: string, count: number) => `Cost ${cost} · ${count} runs`,
+  costCount: (cost: string, count: number) =>
+    `Cost ${cost} · ${counted(count, 'run', 'runs')}`,
   rankRow: (id: string, cost: number, pulses: number, ms: number) =>
     `${id} · cost ${cost} · ${pulses} pulses · ${(ms / 1000).toFixed(1)} s`,
   yourRank: (rank: number, percent: number) =>
     `Your rank: ${rank}. Your cost matched or beat ${percent}% of runs.`,
-  streak: (days: number) => `Current streak: ${days} days`,
+  streak: (days: number) => `Current streak: ${counted(days, 'day', 'days')}`,
   dailyTitle: 'Daily echoes',
   dailyPreview: 'Daily maze · unranked preview',
   dailyUnavailable: 'Today’s maze is unavailable. Please try again later.',
   titleMain: 'Pitch Dark',
   titleSub: 'Echoes',
-  premise: 'Find your way by what comes back.',
   prototype: 'Echo Imprint prototype',
   prototypeNote: 'Fixed maze. No ranked attempt or saved result.',
   play: 'Enter the maze',
-  enterHelp: 'Move the cyan signal to the amber exit.',
+  enterHelp: 'Send an echo to reveal the walls. Reach the amber exit.',
   community: 'No community echoes yet.',
   communityNote: 'This prototype does not collect discoveries.',
   loading: 'Finding the entrance…',

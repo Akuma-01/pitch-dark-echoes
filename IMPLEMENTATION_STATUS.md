@@ -1,5 +1,42 @@
 # Implementation status
 
+## Phase 7 milestone — Daily entry and copyable results (2026-11-23)
+
+The inline card introduces sonar and the exit. The card and ranked lobby label
+the daily challenge with the current UTC date from the existing spoiler-safe
+preview response, independently of the community fallback date. Progress names
+the Forgotten Chamber and counts verified finishes.
+
+A verified finish shows “You’re out.”, its pinned challenge title/date, the
+server score and Copy result. The share text contains only the daily date,
+ranked/practice mode, echo count, collisions, echo cost and elapsed time.
+Players can select and copy the same text manually when clipboard access fails.
+Practice is above the Community Map. Compare runs expands the histogram and
+leaderboard, and a lone finisher sees a first-finish message.
+
+Sharing uses the v3 copyable-text option. Devvit's user-comment permission
+and explicit consent rules apply to posting as a player. The implemented
+button writes text to the player's clipboard. [Devvit user action requirements](https://developers.reddit.com/docs/devvit_rules)
+
+Files changed: `src/client/inline/InlineApp.tsx`,
+`src/client/expanded/{DailyGame,CopyResult}.tsx`,
+`src/client/community/Community.tsx`, `src/client/styles/global.css`,
+`src/shared/copy.ts`, `tests/unit/resultCopy.test.ts`,
+`tests/browser/{map-reveal,result-sharing}.mjs`, and this report.
+
+Validation: 126 Vitest tests in 23 files passed, including ranked and practice
+share-format tests. Type checks, lint and production build passed. Chromium
+followed the inline entry into a real local ranked finish and checked the
+clipboard contents, permission-denied and missing-clipboard fallbacks, manual
+selection, first-finisher copy, disclosure controls and map reveal. On the
+320×568 result screen, Start practice ended at y=255 CSS px.
+
+Manual playtest: enter from the card, finish a ranked run, copy and paste the
+result, open Compare runs, then start practice. Check manual selection and
+paste inside Reddit's iOS and Android webviews on the next authorized playtest.
+Phase 7 accessibility, theme and identity review remain pending. Journeys is
+disabled. Suggested commit: `feat: clarify daily entry and share verified results`.
+
 ## Phase 7 milestone — Community Map unlock reveal (2026-11-23)
 
 A verified ranked finish reveals the drawn Community Map with one 240 ms CSS

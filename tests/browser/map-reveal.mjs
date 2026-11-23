@@ -1,4 +1,5 @@
 // Uses the in-memory local server so each scenario has its own ranked attempt.
+import { checkResultSharing } from './result-sharing.mjs';
 import assert from 'node:assert/strict';
 import { createServer } from 'vite';
 
@@ -57,7 +58,27 @@ try {
             throw Error('Storage blocked for test');
           };
         });
-      await page.goto(url + 'game.html');
+      if (scenario === 'normal') {
+        const preview = await (
+          await page.request.get(url + 'api/community/preview')
+        ).json();
+        await page.goto(url + 'splash.html');
+        await page
+          .getByText('Daily echoes · ' + preview.today + ' UTC', {
+            exact: true,
+          })
+          .waitFor();
+        await page.getByRole('button', { name: 'Enter the maze' }).click();
+        await page
+          .getByText('Daily echoes · ' + preview.today + ' UTC', {
+            exact: true,
+          })
+          .waitFor();
+        assert.equal(
+          await page.getByRole('button', { name: 'Copy result' }).count(),
+          0
+        );
+      } else await page.goto(url + 'game.html');
       await page.getByRole('button', { name: 'Start ranked attempt' }).click();
       await page
         .getByRole('button', { name: 'Send echo', exact: true })
@@ -94,6 +115,7 @@ try {
       await page.reload();
       await canvas.waitFor();
       await checkVisible([]);
+      if (scenario === 'normal') await checkResultSharing(page, url);
       console.log(scenario + ' passed');
     } finally {
       await page.close();

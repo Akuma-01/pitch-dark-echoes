@@ -424,3 +424,37 @@ h2 {
   flex-wrap: wrap;
   gap: var(--s2);
 }
+
+.result-score {
+  font-weight: bold;
+  margin-block: var(--s2);
+}
+.copy-result {
+  display: grid;
+  gap: var(--s2);
+  justify-items: start;
+}
+.copy-result label,
+.copy-result textarea {
+  display: block;
+  width: 100%;
+}
+.copy-result textarea {
+  margin-top: var(--s1);
+  background: var(--panel);
+  color: var(--text);
+  border: var(--line) solid var(--imprint);
+  padding: var(--s2);
+  font: inherit;
+  resize: vertical;
+}
+.comparison summary {
+  cursor: pointer;
+  min-height: var(--control);
+  padding-block: var(--s3);
+  color: var(--phosphor);
+}
+.comparison h3 {
+  font-size: var(--text-base);
+  margin: var(--s3) 0 var(--s1);
+}

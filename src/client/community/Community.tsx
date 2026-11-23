@@ -39,7 +39,9 @@ function useResource<T>(path: string) {
 }
 export function CommunitySignal({
   open,
+  onDay,
 }: {
+  onDay?: (date: string) => void;
   open?: (maze: SerializedMaze) => void;
 }) {
   const {
@@ -48,6 +50,10 @@ export function CommunitySignal({
     retry,
   } = useResource<CommunityPreview>('community/preview');
   const [failed, setFailed] = useState(false);
+  const today = data?.today;
+  useEffect(() => {
+    if (today) onDay?.(today);
+  }, [onDay, today]);
   if (!data)
     return (
       <p role="status">
@@ -170,37 +176,43 @@ export function CommunityResults(reveal: MapReveal) {
       <p>{copy.mapLegend}</p>
       {ranks && ranks.date === data.date && (
         <>
-          <h2>{copy.echoDistribution}</h2>
-          <ul>
-            {Object.entries(ranks.histogram).map(([cost, count]) => (
-              <li key={cost}>
-                <meter
-                  min={0}
-                  max={Math.max(1, ...Object.values(ranks.histogram))}
-                  value={count}
-                  aria-label={copy.costCount(cost, count)}
-                />{' '}
-                {copy.costCount(cost, count)}{' '}
-                {ranks.ownCost === Number(cost) ? copy.player : ''}
-              </li>
-            ))}
-          </ul>
-          <h2>{copy.leaderboard}</h2>
-          <ol>
-            {ranks.top.map((p) => (
-              <li key={p.userId}>
-                {copy.rankRow(
-                  p.userId,
-                  p.effectiveEchoCost,
-                  p.sonarPulses,
-                  p.completionTimeMs
-                )}
-              </li>
-            ))}
-          </ol>
-          {ranks.ownRank !== null && (
-            <p>{copy.yourRank(ranks.ownRank, ranks.percentile!)}</p>
+          {ranks.top.length === 1 && ranks.ownRank === 1 && (
+            <p>{copy.firstFinisher}</p>
           )}
+          <details className="comparison">
+            <summary>{copy.compareRuns}</summary>
+            <h3>{copy.echoDistribution}</h3>
+            <ul>
+              {Object.entries(ranks.histogram).map(([cost, count]) => (
+                <li key={cost}>
+                  <meter
+                    min={0}
+                    max={Math.max(1, ...Object.values(ranks.histogram))}
+                    value={count}
+                    aria-label={copy.costCount(cost, count)}
+                  />{' '}
+                  {copy.costCount(cost, count)}{' '}
+                  {ranks.ownCost === Number(cost) ? copy.player : ''}
+                </li>
+              ))}
+            </ul>
+            <h3>{copy.leaderboard}</h3>
+            <ol>
+              {ranks.top.map((p) => (
+                <li key={p.userId}>
+                  {copy.rankRow(
+                    p.userId,
+                    p.effectiveEchoCost,
+                    p.sonarPulses,
+                    p.completionTimeMs
+                  )}
+                </li>
+              ))}
+            </ol>
+            {ranks.top.length > 1 && ranks.ownRank !== null && (
+              <p>{copy.yourRank(ranks.ownRank, ranks.percentile!)}</p>
+            )}
+          </details>
         </>
       )}
       {board.error && (

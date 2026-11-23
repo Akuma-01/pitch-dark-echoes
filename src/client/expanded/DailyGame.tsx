@@ -9,11 +9,13 @@ import type {
 } from '../../shared/runs/types';
 import { copy } from '../../shared/copy';
 import { usePreferences } from '../game/usePreferences';
+import { CopyResult } from './CopyResult';
 import { GameScreen } from './GameScreen';
 import { SignalMark } from '../components/SignalMark';
 import { RunRequestError, RunSession, runRequest } from '../game/RunSession';
 
 export function DailyGame() {
+  const [day, setDay] = useState<string>();
   const preferences = usePreferences();
   const pendingMapReveal = useRef(false);
   // Restored terminal results arrive through /active, independently of this callback.
@@ -113,7 +115,7 @@ export function DailyGame() {
           }}
         />
         <div className="screen">
-          <CommunitySignal open={setChamber} />
+          <CommunitySignal open={setChamber} onDay={setDay} />
         </div>
         {error && error !== copy.submitFailed && (
           <div className="screen" role="alert">
@@ -133,8 +135,8 @@ export function DailyGame() {
     );
   return (
     <main className="screen status-screen">
-      <SignalMark />
-      <h1>{copy.titleMain}</h1>
+      {run?.status !== 'verified' && <SignalMark />}
+      <h1>{run?.status === 'verified' ? copy.won : copy.titleMain}</h1>
       {!ready && !error && <p role="status">{copy.loading}</p>}
       {error && (
         <>
@@ -153,49 +155,62 @@ export function DailyGame() {
         <>
           {run && (
             <section>
+              <p className="muted">
+                {copy.datedTitle(
+                  run.challenge.challenge.title,
+                  run.challenge.challenge.utcDate
+                )}
+              </p>
               <p>
                 {run.mode === 'practice'
                   ? copy.practiceLabel
                   : copy.rankedLabel}
               </p>
-              <h2>
-                {run.status === 'verified' ? copy.verified : copy.runEnded}
-              </h2>
-              {run.result && (
-                <p>
-                  {copy.resultSummary(
-                    run.result.effectiveEchoCost,
-                    run.result.collisions,
-                    run.result.completionTimeMs
-                  )}
-                </p>
+              {run.status !== 'verified' && <h2>{copy.runEnded}</h2>}
+              {run.status === 'verified' && run.result && (
+                <>
+                  <p className="result-score">
+                    {copy.resultSummary(
+                      run.result.effectiveEchoCost,
+                      run.result.collisions,
+                      run.result.completionTimeMs
+                    )}
+                  </p>
+                  <CopyResult
+                    key={run.runId}
+                    result={run.result}
+                    mode={run.mode}
+                  />
+                </>
               )}
-              <p>
-                {run.status === 'expired'
-                  ? copy.expiredRun
-                  : run.status === 'rejected'
-                    ? copy.rejectedRun
-                    : ''}
-              </p>
+              {run.status === 'expired' && <p>{copy.expiredRun}</p>}
+              {run.status === 'rejected' && <p>{copy.rejectedRun}</p>}
             </section>
           )}
+          {available && (
+            <>
+              <p>
+                {day ? copy.datedTitle(copy.dailyTitle, day) : copy.dailyTitle}
+              </p>
+              <p>{copy.rankedRules}</p>
+            </>
+          )}
+          <button
+            className={available ? 'primary' : undefined}
+            disabled={starting}
+            onClick={() => void start(available ? 'ranked' : 'practice')}
+          >
+            {available ? copy.startRanked : copy.startPractice}
+          </button>
           {run && (
             <CommunityResults
               takeReveal={takeMapReveal}
               reducedMotion={preferences.reducedMotion}
             />
           )}
-          <p>{copy.rankedRules}</p>
-          <button
-            className="primary"
-            disabled={starting}
-            onClick={() => void start(available ? 'ranked' : 'practice')}
-          >
-            {available ? copy.startRanked : copy.startPractice}
-          </button>
         </>
       )}
-      <CommunitySignal open={setChamber} />
+      <CommunitySignal open={setChamber} onDay={setDay} />
     </main>
   );
 }

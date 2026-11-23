@@ -6,6 +6,7 @@ import { SignalMark } from '../components/SignalMark';
 import { reportReady } from '../telemetry/ready';
 
 export function InlineApp() {
+  const [day, setDay] = useState<string>();
   const [failed, setFailed] = useState(false);
   useEffect(reportReady, []);
   return (
@@ -15,7 +16,9 @@ export function InlineApp() {
           {copy.titleMain}
           <span>{copy.titleSub}</span>
         </h1>
-        <p className="muted">{copy.premise}</p>
+        <p className="muted">
+          {day ? copy.datedTitle(copy.dailyTitle, day) : copy.dailyTitle}
+        </p>
       </header>
       <SignalMark />
       <div className="entry">
@@ -36,7 +39,7 @@ export function InlineApp() {
         {failed && <p role="alert">{copy.expandError}</p>}
       </div>
       <footer>
-        <CommunitySignal />
+        <CommunitySignal onDay={setDay} />
       </footer>
     </main>
   );

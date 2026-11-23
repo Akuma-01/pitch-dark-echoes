@@ -1,5 +1,40 @@
 # Implementation status
 
+## Phase 7 milestone — Phone board and ranked end control (2026-11-22)
+
+The daily board now measures 268×268 CSS px on a 320×568 viewport (previously
+168×168) and 343×343 on a 375×667 viewport (previously 267×267). The movement
+pad retains 48 px targets. A single contextual hint covers input, propagation,
+the first faded echo and discovered mirrors.
+
+Ending a ranked attempt opens a modal with **Keep playing** focused. Canceling
+restores focus and preserves the run. Confirmation submits the existing end
+request, with a retry inside the dialog on failure. After reaching the exit,
+the player sees verification progress and can retry a failed submission in
+place. Practice still ends directly.
+
+Files changed: `src/client/expanded/{GameScreen,DailyGame}.tsx`,
+`src/client/components/EndRankedAttempt.tsx`, `src/client/game/RunSession.ts`,
+`src/client/styles/global.css`, `src/shared/copy.ts`, this report and
+`tests/browser/ranked-controls.mjs`.
+
+All 124 Vitest tests, type checks, lint and production build passed. Local
+Chromium checks covered five viewports, safe initial focus, Escape, explicit
+cancellation, movement keys inside the dialog, failed and retried abandonment,
+practice availability, and a failed then successful verification of the same
+run. Screenshots are under the ignored `.cache/phase7/` directory.
+
+Manual check: start a local ranked run, open **End attempt**, press an arrow
+key, then cancel. Verify the player stays put. Reopen and confirm to end the run
+and unlock practice. For the browser regression, start a fresh local preview,
+then run `node tests/browser/ranked-controls.mjs` with Node 24.18+ and external
+Playwright tooling; optional environment variables are `PLAYWRIGHT_MODULE`,
+`CHROMIUM_PATH` and `PREVIEW_PORT`.
+
+This completes the first Phase 7 polish milestone. Inline and result hierarchy,
+sharing and live Reddit webview checks remain pending. Journeys remains disabled.
+Suggested commit: `feat: enlarge the mobile maze and confirm ranked abandonment`.
+
 ## Phase 6 — Community Map and Forgotten Chamber (2026-11-22)
 
 **Local acceptance checks pass. Ready for milestone review.** Each verified

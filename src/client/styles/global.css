@@ -369,3 +369,47 @@ h2 {
   margin: 0;
   padding-inline-start: var(--s6);
 }
+
+.touch-hint {
+  display: none;
+}
+@media (pointer: coarse) {
+  .keyboard-hint {
+    display: none;
+  }
+  .touch-hint {
+    display: inline;
+  }
+}
+@media (max-width: 599px) and (orientation: portrait) {
+  .game,
+  .game-content {
+    gap: var(--s2);
+  }
+  .game-header button {
+    white-space: nowrap;
+    padding-inline: var(--s3);
+  }
+  .board-area {
+    width: min(100%, 430px, calc(100dvh - 300px));
+  }
+}
+.end-dialog {
+  width: min(calc(100% - 2 * var(--s4)), 24rem);
+  background: var(--panel);
+  color: var(--text);
+  border: var(--line) solid var(--imprint);
+  border-radius: var(--screen-radius);
+  padding: var(--s4);
+}
+.end-dialog::backdrop {
+  background: color-mix(in srgb, var(--ink) 80%, transparent);
+}
+.end-dialog p {
+  margin-block: var(--s3);
+}
+.end-dialog div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}

@@ -186,7 +186,7 @@ export class RunSession {
       this.finishing = false;
     }
   }
-  async abandon() {
+  async abandon(onFailure = () => this.failed(copy.runRequestFailed)) {
     if (this.finishing) return;
     this.finishing = true;
     try {
@@ -195,7 +195,7 @@ export class RunSession {
         await runRequest<PublicRun>('abandon', { runId: this.run.runId })
       );
     } catch {
-      if (!this.disposed) this.failed(copy.runRequestFailed);
+      if (!this.disposed) onFailure();
     } finally {
       this.finishing = false;
     }

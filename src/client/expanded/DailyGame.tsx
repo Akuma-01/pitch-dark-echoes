@@ -89,20 +89,21 @@ export function DailyGame() {
           maze={decodeMaze(run.challenge.maze)}
           label={run.mode === 'ranked' ? copy.rankedLabel : copy.practiceLabel}
           session={session}
+          verificationFailed={error === copy.submitFailed}
+          retryVerification={() => {
+            setError('');
+            void session.submit();
+          }}
         />
         <div className="screen">
           <CommunitySignal open={setChamber} />
         </div>
-        {error && (
+        {error && error !== copy.submitFailed && (
           <div className="screen" role="alert">
             <p>{error}</p>
             {error === copy.runConflict ? (
               <button onClick={() => window.location.reload()}>
                 {copy.reloadRun}
-              </button>
-            ) : error === copy.submitFailed ? (
-              <button onClick={() => void session.submit()}>
-                {copy.retrySubmit}
               </button>
             ) : (
               <button onClick={() => void session.flush(true)}>

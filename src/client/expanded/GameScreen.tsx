@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { copy } from '../../shared/copy';
 import { toCompactMaze } from '../../shared/maze/compactMaze';
 import { createMirrorMaze } from '../../shared/maze/mirrorMaze';
+import { EndRankedAttempt } from '../components/EndRankedAttempt';
 import { MovementPad } from '../components/MovementPad';
 import { GameCanvas } from '../game/GameCanvas';
 import { GameController } from '../game/GameController';
@@ -18,11 +19,15 @@ export function GameScreen({
   maze,
   label,
   wonNote,
+  verificationFailed,
+  retryVerification,
   session,
 }: {
   maze?: CompactMaze;
   label?: string;
   wonNote?: string;
+  verificationFailed?: boolean;
+  retryVerification?: () => void;
   session?: RunSession;
 }) {
   const [controller] = useState(() => {
@@ -157,6 +162,7 @@ export function GameScreen({
       className="screen game"
       onKeyDown={(event) => {
         const target = event.target;
+        if (target instanceof HTMLElement && target.closest('dialog')) return;
         const editing =
           target instanceof HTMLElement &&
           Boolean(
@@ -195,9 +201,16 @@ export function GameScreen({
           <h1>{copy.title}</h1>
           <p>{label ?? copy.prototype}</p>
         </div>
-        <button onClick={restart}>
-          {session ? copy.endAttempt : copy.reset}
-        </button>
+        {session?.run.mode === 'ranked' && snapshot.phase === 'playing' && (
+          <EndRankedAttempt session={session} />
+        )}
+        {(!session ||
+          (session.run.mode === 'practice' &&
+            snapshot.phase === 'playing')) && (
+          <button onClick={restart}>
+            {session ? copy.endAttempt : copy.reset}
+          </button>
+        )}
       </header>
       <div className="game-content">
         <div className="board-area">
@@ -255,10 +268,25 @@ export function GameScreen({
               <h2 ref={resultHeading} tabIndex={-1}>
                 {copy.won}
               </h2>
-              <p>{session ? copy.verifying : (wonNote ?? copy.wonNote)}</p>
-              <button className="primary" onClick={restart}>
-                {session ? copy.endAttempt : copy.restart}
-              </button>
+              {session ? (
+                verificationFailed ? (
+                  <>
+                    <p role="alert">{copy.submitFailed}</p>
+                    <button className="primary" onClick={retryVerification}>
+                      {copy.retrySubmit}
+                    </button>
+                  </>
+                ) : (
+                  <p role="status">{copy.verifying}</p>
+                )
+              ) : (
+                <>
+                  <p>{wonNote ?? copy.wonNote}</p>
+                  <button className="primary" onClick={restart}>
+                    {copy.restart}
+                  </button>
+                </>
+              )}
             </section>
           ) : (
             <div className="control-row">
@@ -275,11 +303,18 @@ export function GameScreen({
                   {copy.sendEcho}
                 </button>
                 <p className="small muted">
-                  {snapshot.pulseCount === 0
-                    ? copy.echoHint
-                    : snapshot.expanding
-                      ? copy.slowed
-                      : copy.echoHelp}
+                  {snapshot.expanding ? (
+                    copy.slowed
+                  ) : snapshot.pulseCount === 1 && !snapshot.pulses.length ? (
+                    copy.echoHint
+                  ) : snapshot.mirrors.length ? (
+                    copy.mirrorHelp
+                  ) : (
+                    <>
+                      <span className="keyboard-hint">{copy.echoHelp}</span>
+                      <span className="touch-hint">{copy.touchControls}</span>
+                    </>
+                  )}
                 </p>
               </div>
               <MovementPad onMove={(direction) => controller.move(direction)} />
@@ -302,7 +337,6 @@ export function GameScreen({
               {copy.reduceMotion}
             </button>
           </div>
-          <p className="small muted">{copy.imprintHelp}</p>
         </div>
       </div>
     </main>

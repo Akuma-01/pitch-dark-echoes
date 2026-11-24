@@ -1,4 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { CommunityDialog } from '../components/CommunityDialog';
+import type { ReactNode } from 'react';
 import { copy } from '../../shared/copy';
 import type {
   CommunityMap,
@@ -64,7 +66,9 @@ function SignalGauge({
 export function CommunitySignal({
   open,
   onDay,
+  inDialog = false,
 }: {
+  inDialog?: boolean;
   onDay?: (date: string) => void;
   open?: (maze: SerializedMaze) => void;
 }) {
@@ -98,7 +102,7 @@ export function CommunitySignal({
   }
   return (
     <section className="community-panel">
-      <h2>{copy.communityEcho}</h2>
+      {!inDialog && <h2>{copy.communityEcho}</h2>}
       <SignalGauge
         role="progressbar"
         label={copy.chamberProgress}
@@ -170,81 +174,96 @@ function MapCanvas({
     />
   );
 }
-export function CommunityResults(reveal: MapReveal) {
+export function CommunityResults({
+  signal,
+  ...reveal
+}: MapReveal & { signal: ReactNode }) {
   const [choice, setChoice] = useState<'latest' | 'today'>('latest');
   const map = useResource<CommunityMap>('community/map?day=' + choice);
   const board = useResource<Leaderboard>('leaderboard?day=' + choice);
   const streak = useResource<Streak>('player/streak');
-  if (map.error === '403' || map.error === '401') return null;
-  if (!map.value)
-    return map.error ? (
-      <button onClick={map.retry}>{copy.retryCommunity}</button>
-    ) : null;
-  const data = map.value,
-    ranks = board.value;
+  const data = map.value;
+  const ranks =
+    data && board.value?.date === data.date ? board.value : undefined;
+  const mapLocked = map.error === '401' || map.error === '403';
   return (
-    <section className="community-panel">
-      <h2>{copy.mapTitle}</h2>
-      <p>{copy.mapDay(data.date, data.fallback)}</p>
-      <div className="day-buttons">
-        {(['today', 'latest'] as const).map((k) => (
-          <button
-            key={k}
-            aria-pressed={choice === k}
-            onClick={() => setChoice(k)}
-          >
-            {copy[k]}
-          </button>
-        ))}
-      </div>
-      <MapCanvas map={data} {...reveal} />
-      <p>{copy.mapLegend}</p>
-      {ranks && ranks.date === data.date && (
+    <section className={data ? 'community-panel result-map' : undefined}>
+      {data && (
         <>
-          {ranks.top.length === 1 && ranks.ownRank === 1 && (
+          <header className="map-heading">
+            <h2>{copy.mapTitle}</h2>
+            <p>{copy.mapDay(data.date, data.fallback)}</p>
+          </header>
+          <div className="day-buttons">
+            {(['today', 'latest'] as const).map((k) => (
+              <button
+                key={k}
+                aria-pressed={choice === k}
+                onClick={() => setChoice(k)}
+              >
+                {copy[k]}
+              </button>
+            ))}
+          </div>
+          <div className="map-figure">
+            <MapCanvas map={data} {...reveal} />
+            <div className="map-notes">
+              <p>{copy.mapLegend}</p>
+              {streak.value && <p>{copy.streak(streak.value.current)}</p>}
+            </div>
+          </div>
+          {ranks?.top.length === 1 && ranks.ownRank === 1 && (
             <p>{copy.firstFinisher}</p>
           )}
-          <details className="comparison">
-            <summary>{copy.compareRuns}</summary>
-            <h3>{copy.echoDistribution}</h3>
-            <ul>
-              {Object.entries(ranks.histogram).map(([cost, count]) => (
-                <li key={cost}>
-                  <SignalGauge
-                    role="meter"
-                    max={Math.max(1, ...Object.values(ranks.histogram))}
-                    value={count}
-                    label={copy.costCount(cost, count)}
-                  />{' '}
-                  {copy.costCount(cost, count)}{' '}
-                  {ranks.ownCost === Number(cost) ? copy.player : ''}
-                </li>
-              ))}
-            </ul>
-            <h3>{copy.leaderboard}</h3>
-            <ol>
-              {ranks.top.map((p) => (
-                <li key={p.userId}>
-                  {copy.rankRow(
-                    p.userId,
-                    p.effectiveEchoCost,
-                    p.sonarPulses,
-                    p.completionTimeMs
-                  )}
-                </li>
-              ))}
-            </ol>
-            {ranks.top.length > 1 && ranks.ownRank !== null && (
-              <p>{copy.yourRank(ranks.ownRank, ranks.percentile!)}</p>
-            )}
-          </details>
         </>
       )}
-      {board.error && (
+      <div className="community-actions">
+        {map.error && !mapLocked && (
+          <button onClick={map.retry}>{copy.retryCommunity}</button>
+        )}
+        {ranks && (
+          <CommunityDialog label={copy.compareRuns}>
+            <div className="comparison">
+              <h3>{copy.echoDistribution}</h3>
+              <ul>
+                {Object.entries(ranks.histogram).map(([cost, count]) => (
+                  <li key={cost}>
+                    <SignalGauge
+                      role="meter"
+                      max={Math.max(1, ...Object.values(ranks.histogram))}
+                      value={count}
+                      label={copy.costCount(cost, count)}
+                    />{' '}
+                    {copy.costCount(cost, count)}{' '}
+                    {ranks.ownCost === Number(cost) ? copy.player : ''}
+                  </li>
+                ))}
+              </ul>
+              <h3>{copy.leaderboard}</h3>
+              <ol>
+                {ranks.top.map((p) => (
+                  <li key={p.userId}>
+                    {copy.rankRow(
+                      p.userId,
+                      p.effectiveEchoCost,
+                      p.sonarPulses,
+                      p.completionTimeMs
+                    )}
+                  </li>
+                ))}
+              </ol>
+              {ranks.top.length > 1 && ranks.ownRank !== null && (
+                <p>{copy.yourRank(ranks.ownRank, ranks.percentile!)}</p>
+              )}
+            </div>
+          </CommunityDialog>
+        )}
+        {signal}
+      </div>
+      {data && board.error && (
         <button onClick={board.retry}>{copy.retryCommunity}</button>
       )}
-      {streak.value && <p>{copy.streak(streak.value.current)}</p>}
-      {streak.error && (
+      {data && streak.error && (
         <button onClick={streak.retry}>{copy.retryCommunity}</button>
       )}
     </section>

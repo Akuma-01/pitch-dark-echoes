@@ -21,9 +21,10 @@ export async function checkResultSharing(page, url) {
     await page.getByRole('heading', { name: 'Top five' }).isVisible(),
     false
   );
-  await page.getByText('Compare runs', { exact: true }).click();
+  await page.getByRole('button', { name: 'Compare runs', exact: true }).click();
   await page.getByRole('heading', { name: 'Top five' }).waitFor();
   assert.equal(await page.getByText(/matched or beat/).count(), 0);
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   const button = page.getByRole('button', { name: 'Copy result' });
   await button.click();
@@ -43,6 +44,8 @@ export async function checkResultSharing(page, url) {
   const fallback = page.getByRole('textbox', { name: /Select and copy/ });
   await fallback.waitFor();
   assert.equal(await fallback.inputValue(), expected);
+  await page.keyboard.press('Escape');
+  assert.ok(await button.evaluate((el) => el === document.activeElement));
   await page.evaluate(() =>
     Object.defineProperty(navigator, 'clipboard', {
       value: undefined,
@@ -60,7 +63,9 @@ export async function checkResultSharing(page, url) {
   );
   assert.ok(
     await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth
+      () =>
+        document.documentElement.scrollWidth <= innerWidth &&
+        document.documentElement.scrollHeight <= innerHeight
     )
   );
   console.log(

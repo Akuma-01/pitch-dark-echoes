@@ -1,7 +1,13 @@
 import type { RunSession } from '../game/RunSession';
 import type { CompactMaze } from '../../shared/maze/compactMaze';
 import { gameConfig } from '../../shared/config/gameConfig';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { copy } from '../../shared/copy';
 import { toCompactMaze } from '../../shared/maze/compactMaze';
 import { createMirrorMaze } from '../../shared/maze/mirrorMaze';
@@ -17,6 +23,7 @@ import type { usePreferences } from '../game/usePreferences';
 
 export function GameScreen({
   maze,
+  extraControl,
   preferences,
   label,
   wonNote,
@@ -24,6 +31,7 @@ export function GameScreen({
   retryVerification,
   session,
 }: {
+  extraControl?: ReactNode;
   maze?: CompactMaze;
   preferences: ReturnType<typeof usePreferences>;
   label?: string;
@@ -337,6 +345,7 @@ export function GameScreen({
             >
               {copy.reduceMotion}
             </button>
+            {extraControl}
           </div>
         </div>
       </div>

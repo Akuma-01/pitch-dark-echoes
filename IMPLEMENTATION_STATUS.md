@@ -1,5 +1,43 @@
 # Implementation status
 
+## Phase 7 milestone — Phone viewport fit (2026-11-24)
+
+The verified result keeps the score, copy and practice actions, and unlocked
+Community Map on one screen. The map legend and streak sit beside the map.
+Compare runs, Community Echo, and manual copying open in native dialogs.
+During play, Community Echo is available alongside the sound and motion
+controls. The inline entry still shows Chamber progress directly.
+
+**Local verification.** All 129 tests in 24 files passed under Node 24.18.0.
+Type checks, lint and the production build passed. The Chromium gallery now
+asserts page width and height, open dialog fit, and 44 px minimum control
+sizes across 12 states at 320×568, 375×667, 430×932 and 1280×800 in both
+emulated themes. All 96 captures passed. At 320×568, the full-page verified
+result went from 1,129 to 568 px and the playing screen from 833 to 568 px.
+The gallery includes Community Echo open during a ranked game. A separate
+browser run verified clipboard success, denied and missing clipboard fallback,
+keyboard focus restoration, and the one-time map reveal with default, system
+reduced-motion and player-overridden settings.
+
+**Changed files.** `src/client/community/Community.tsx`,
+`src/client/components/CommunityDialog.tsx`,
+`src/client/expanded/{DailyGame,GameScreen,CopyResult}.tsx`,
+`src/client/styles/global.css`, `src/shared/copy.ts`,
+`tests/browser/{identity-review,result-sharing}.mjs` and this report.
+
+**Manual review.** Open the [screenshot gallery](.cache/phase7/identity/index.html).
+In the local preview, start a ranked run, open Community Echo and press Escape
+to return to the board. After finishing, open Compare runs, close it, copy
+the result and start practice.
+
+**Still open.** Phase 7 needs owner visual review, coverage of the unlocked
+Chamber and uncommon recovery states, and a real Reddit mobile playtest.
+Very long comparison lists can scroll inside their dialog. The gallery covers
+a single local finisher. Device text scaling, webview safe areas and hardware
+performance remain unverified. Journeys stays disabled.
+
+Suggested commit: `fix: fit gameplay and verified results to phone viewports`.
+
 ## Phase 7 milestone — Local accessibility checks and owner review (2026-11-23)
 
 Selected preferences and map days have a visible underline. Community Echo

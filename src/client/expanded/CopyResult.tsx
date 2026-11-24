@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { copy } from '../../shared/copy';
 import type { RunMode, VerifiedResult } from '../../shared/runs/types';
 
@@ -9,7 +9,8 @@ export function CopyResult({
   result: VerifiedResult;
   mode: RunMode;
 }) {
-  const [status, setStatus] = useState<'ready' | 'copied' | 'manual'>('ready');
+  const [copied, setCopied] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const text = copy.shareResult(
     result.challengeId.split(':')[0]!,
@@ -19,18 +20,13 @@ export function CopyResult({
     result.effectiveEchoCost,
     result.completionTimeMs
   );
-  useEffect(() => {
-    if (status === 'manual') {
-      field.current?.focus();
-      field.current?.select();
-    }
-  }, [status]);
   async function copyText() {
     try {
       await navigator.clipboard.writeText(text);
-      setStatus('copied');
+      setCopied(true);
     } catch {
-      setStatus('manual');
+      setCopied(false);
+      dialog.current?.showModal();
       field.current?.focus();
       field.current?.select();
     }
@@ -40,13 +36,21 @@ export function CopyResult({
       <button className="primary" onClick={() => void copyText()}>
         {copy.copyResult}
       </button>
-      {status === 'copied' && <p role="status">{copy.copied}</p>}
-      {status === 'manual' && (
+      {copied && <p role="status">{copy.copied}</p>}
+      <dialog
+        ref={dialog}
+        className="community-dialog"
+        aria-label={copy.copyResult}
+      >
+        <header>
+          <h2>{copy.copyResult}</h2>
+          <button onClick={() => dialog.current?.close()}>{copy.close}</button>
+        </header>
         <label>
           {copy.manualCopy}
           <textarea ref={field} rows={5} value={text} readOnly />
         </label>
-      )}
+      </dialog>
     </div>
   );
 }

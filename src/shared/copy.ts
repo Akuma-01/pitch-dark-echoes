@@ -41,6 +41,7 @@ export const copy = {
   copyResult: 'Copy result',
   copied: 'Result copied.',
   manualCopy: 'Select and copy your result:',
+  close: 'Close',
   compareRuns: 'Compare runs',
   firstFinisher: 'First verified finish for this challenge.',
   shareResult: (

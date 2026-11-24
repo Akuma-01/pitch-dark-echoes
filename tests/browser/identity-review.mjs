@@ -37,6 +37,24 @@ async function capture(name) {
         ),
         name + ' overflows ' + width
       );
+      const bodyHeight = await page.evaluate(
+        () => document.documentElement.scrollHeight
+      );
+      assert.ok(
+        bodyHeight <= height,
+        `${name} at ${width}×${height} is ${bodyHeight}px tall`
+      );
+      const dialog = page.locator('dialog[open]');
+      if (await dialog.count()) {
+        assert.ok(
+          await dialog.evaluate(
+            (el) =>
+              el.scrollHeight <= el.clientHeight &&
+              el.scrollWidth <= el.clientWidth
+          ),
+          name + ' dialog overflows at ' + width
+        );
+      }
       const targets = await page
         .locator('button:visible,summary:visible')
         .evaluateAll((els) =>
@@ -108,6 +126,15 @@ try {
   await echo.click();
   await page.waitForTimeout(3000);
   await capture('playing');
+  const signal = page.getByRole('button', {
+    name: 'Community Echo',
+    exact: true,
+  });
+  await signal.click();
+  await page.getByRole('dialog').getByRole('progressbar').waitFor();
+  await capture('community-echo');
+  await page.keyboard.press('Escape');
+  assert.ok(await signal.evaluate((el) => el === document.activeElement));
   const { run } = await (
     await page.request.get(url + 'api/runs/active')
   ).json();
@@ -118,9 +145,10 @@ try {
   }
   await page.locator('.community-panel canvas').waitFor();
   await capture('verified');
-  await page.getByText('Compare runs', { exact: true }).click();
+  await page.getByRole('button', { name: 'Compare runs', exact: true }).click();
   await page.getByRole('meter').waitFor();
   await capture('comparison');
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
   await page.getByRole('button', { name: 'Start practice' }).click();
   await echo.waitFor();
   await capture('practice');

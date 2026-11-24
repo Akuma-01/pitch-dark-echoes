@@ -224,7 +224,7 @@ h2 {
   display: flex;
   gap: var(--s2);
 }
-.preferences button {
+.preferences > button {
   font-size: var(--text-xs);
   padding: var(--s2);
 }
@@ -411,6 +411,15 @@ h2 {
   .game-content {
     gap: var(--s2);
   }
+  .game {
+    padding: max(var(--s2), env(safe-area-inset-top))
+      max(var(--s2), env(safe-area-inset-right))
+      max(var(--s2), env(safe-area-inset-bottom))
+      max(var(--s2), env(safe-area-inset-left));
+  }
+  .game .preferences {
+    gap: var(--s1);
+  }
   .game-header button {
     white-space: nowrap;
     padding-inline: var(--s3);
@@ -462,13 +471,79 @@ h2 {
   font: inherit;
   resize: vertical;
 }
-.comparison summary {
-  cursor: pointer;
-  min-height: var(--control);
-  padding-block: var(--s3);
-  color: var(--phosphor);
-}
 .comparison h3 {
   font-size: var(--text-base);
   margin: var(--s3) 0 var(--s1);
+}
+
+.result-actions,
+.community-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  align-items: start;
+}
+.run-result {
+  align-content: start;
+  justify-items: stretch;
+  gap: var(--s2);
+}
+.result-map {
+  gap: var(--s1);
+  border-top: var(--line) solid var(--imprint);
+  padding-bottom: 0;
+}
+.map-figure {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  align-items: center;
+  gap: var(--s3);
+  margin-block: var(--s1);
+}
+.map-figure p {
+  font-size: var(--text-xs);
+  color: var(--muted);
+}
+.map-figure canvas {
+  max-width: min(100%, clamp(136px, 28dvh, 240px));
+}
+.community-dialog {
+  width: min(calc(100% - 2 * var(--s4)), 28rem);
+  max-height: calc(100dvh - 2 * var(--s4));
+  padding: var(--s4);
+  color: var(--text);
+  background: var(--panel);
+  border: var(--line) solid var(--imprint);
+  border-radius: var(--screen-radius);
+  overflow-wrap: anywhere;
+}
+.community-dialog::backdrop {
+  background: color-mix(in srgb, var(--ink) 80%, transparent);
+}
+.community-dialog header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+.game .preferences {
+  flex-wrap: wrap;
+}
+
+.map-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s1) var(--s2);
+}
+.map-heading h2 {
+  font-size: var(--text-lg);
+}
+.map-heading p {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.map-notes p + p {
+  margin-top: var(--s2);
+  color: var(--text);
 }

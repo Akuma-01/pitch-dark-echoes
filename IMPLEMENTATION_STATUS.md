@@ -1,5 +1,35 @@
 # Implementation status
 
+## Phase 7 milestone — Repeatable gameplay accuracy checks (2026-11-24)
+
+Two tests now reproduce the local output measurements in the normal Vitest
+suite. They generate 60 consecutive version-one daily mazes from 1 January
+2027 with a fixed test-only fixture key. The reference tracer reads serialized
+wall and mirror bits directly and uses vector reflections. The route checks
+reuse the browser walkthrough's pathfinder.
+
+| Check | Local measurement |
+|---|---|
+| Sonar from all 6,000 origins | All 54,834 expected wall detections matched. Zero extra or missing detections and zero arrival-step errors. |
+| Ranked-style action replay | All 60 complete and 60 partial routes matched on final cell, steps, collisions, pulses, score, completion, walked cells and permanent imprints. |
+| RLE action history | 120 exact round trips. Serialized action arrays fell from 358,391 to 254,005 bytes, a 29.1% reduction for these routes. |
+
+**Verification.** All 131 tests in 25 files, type checks, lint and the
+production build passed on Node 24.18.0. A temporary copy with a one-step
+arrival delay and a one-point scoring error failed both new tests on the first
+fixture date. To reproduce just the accuracy report, run
+`npm run test:unit -- tests/unit/outputAccuracy.test.ts --reporter=verbose --silent=false`.
+
+**Files.** `tests/unit/outputAccuracy.test.ts`, `tests/browser/daily-route.d.mts`
+and this report.
+
+**Still open.** The arrival unit is a simulation step. Real tap-to-visible-echo
+latency, device frame times, hosted checkpoint reliability and first-time player
+completion rates still require playtests. Phase 7 also awaits unlocked Chamber
+visual coverage and owner review. Journeys stays disabled.
+
+Suggested commit: `test: verify sonar and replay accuracy across 60 daily mazes`.
+
 ## Phase 7 milestone — Ranked run recovery on phones (2026-11-24)
 
 Checkpoint errors now appear beside the game controls. On short portrait

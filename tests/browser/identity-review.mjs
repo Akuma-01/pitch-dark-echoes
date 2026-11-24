@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { createServer } from 'vite';
+import { checkUnlockedChamber } from './unlocked-chamber.mjs';
 import { checkCheckpointRecovery } from './checkpoint-recovery.mjs';
 const { chromium } = await import(
   process.env.PLAYWRIGHT_MODULE ?? 'playwright'
@@ -168,6 +169,7 @@ try {
   await page.getByRole('button', { name: 'End attempt' }).click();
   await page.getByRole('heading', { name: 'Attempt ended' }).waitFor();
   await capture('unfinished');
+  await checkUnlockedChamber(server, page, url, capture);
   assert.deepEqual(failures, []);
   const sections = states.map(
     ({ name, files }) =>
@@ -192,7 +194,7 @@ try {
   );
   await writeFile(
     output + '/index.html',
-    '<!doctype html><html lang="en"><meta charset="utf-8"><title>Pitch Dark — local review</title><style>body{font:16px system-ui;margin:2rem}section div{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1rem}img{width:100%;max-height:180px;object-fit:contain;object-position:top left}a{overflow-wrap:anywhere}</style><h1>Local Chromium identity review</h1><p>Light and dark host preferences at 320, 375, 430 and 1280 CSS pixels. Select a capture for its full size.</p>' +
+    '<!doctype html><html lang="en"><meta charset="utf-8"><title>Pitch Dark — local review</title><style>body{font:16px system-ui;margin:2rem}section div{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1rem}img{width:100%;max-height:180px;object-fit:contain;object-position:top left}a{overflow-wrap:anywhere}</style><h1>Local Chromium identity review</h1><p>Light and dark host preferences at 320, 375, 430 and 1280 CSS pixels. Chamber captures use ranked runs verified in an isolated test store. Select a capture for its full size.</p>' +
       sections.join('') +
       '</html>'
   );

@@ -21,7 +21,7 @@
     "items": [
       {
         "label": "Create Pitch Dark: Echoes post",
-        "description": "Open a fixed-maze sonar prototype",
+        "description": "Create a post for the daily sonar maze",
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/post-create"

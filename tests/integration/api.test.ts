@@ -62,7 +62,7 @@ describe('Phase 1 endpoints', () => {
     });
     expect(response.status).toBe(200);
     expect(mocks.createPost).toHaveBeenCalledWith({
-      title: 'Pitch Dark: Echoes — sonar prototype',
+      title: 'Pitch Dark: Echoes — Daily sonar maze',
       entry: 'default',
     });
     expect(await response.json()).toEqual({

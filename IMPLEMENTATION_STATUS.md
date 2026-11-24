@@ -1,5 +1,45 @@
 # Implementation status
 
+## Phase 7 milestone — Forgotten Chamber review and moderator copy (2026-11-24)
+
+New moderator-created posts use “Pitch Dark: Echoes — Daily sonar maze”.
+The menu describes the daily game. The existing post-creation integration
+test checks the exact new title, default entry and navigation response.
+
+The local gallery now exercises the unlocked inline entry, expanded lobby,
+Chamber board and Chamber exit. In an isolated test store, the Chamber
+endpoint returned 403 after 19 verified ranked finishes. The scoring service
+accepted the twentieth run and the endpoint served the version-one Chamber.
+A separate test player entered before starting ranked play, reached the exit,
+returned to the daily lobby, and reloaded. The walkthrough checks that play
+in the Chamber issues no run writes, leaves Community Echo progress intact,
+and preserves the player's ranked attempt. The captures are labelled as QA.
+
+At 320×568 the unlocked lobby originally measured 593 px tall. The board and
+exit measured 599 and 609 px because the return button wrapped to a second
+row. Tighter spacing in short lobbies and the shorter “Back to daily” label
+keep all three views within the phone viewport.
+
+**Verification.** All 131 tests in 25 files, type checks, lint, and the production
+build passed on Node 24.18.0. The Chromium gallery passed all 152 captures
+across 19 states at four viewport sizes with both emulated host themes.
+
+**Files.** `devvit.json`, `src/shared/copy.ts`, `src/client/styles/global.css`,
+`tests/integration/api.test.ts`, `tests/helpers/chamberReview.ts`,
+`tests/browser/{identity-review,unlocked-chamber}.mjs` and this report.
+
+**Manual review.** Open the four Chamber states at the bottom of the
+[local gallery](.cache/phase7/identity/index.html). Check that the ranked
+button remains distinct from the Chamber entrance and that “Back to daily”
+is reachable during play and after the exit.
+
+**Still open.** Phase 7 awaits owner visual sign-off and real Reddit mobile
+checks, including load time, input latency, frame timing and audio. Live
+moderator post creation, hosted persistence and reaching the unlock with
+real players in the demo subreddit remain pending. Journeys stays disabled.
+
+Suggested commit: `fix: fit the Forgotten Chamber on phones and update moderator copy`.
+
 ## Phase 7 milestone — Repeatable gameplay accuracy checks (2026-11-24)
 
 Two tests now reproduce the local output measurements in the normal Vitest

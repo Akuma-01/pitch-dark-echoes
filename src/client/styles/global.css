@@ -185,6 +185,16 @@ h2 {
   width: min(100%, 430px);
   gap: var(--s2);
 }
+.run-recovery {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  border-inline-start: var(--focus) solid var(--amber);
+  padding-inline-start: var(--s2);
+}
+.run-recovery button {
+  flex-shrink: 0;
+}
 .feedback {
   display: flex;
   align-items: baseline;
@@ -416,6 +426,9 @@ h2 {
       max(var(--s2), env(safe-area-inset-right))
       max(var(--s2), env(safe-area-inset-bottom))
       max(var(--s2), env(safe-area-inset-left));
+  }
+  .game:has(.game-panel [role='alert']) .board-area {
+    width: min(100%, 430px, calc(100dvh - 380px));
   }
   .game .preferences {
     gap: var(--s1);

@@ -1,5 +1,40 @@
 # Implementation status
 
+## Phase 7 milestone — Ranked run recovery on phones (2026-11-24)
+
+Checkpoint errors now appear beside the game controls. On short portrait
+screens the board gives the recovery message room. Retry saving returns keyboard
+focus to the board. A checkpoint conflict offers reload, and finishing a run
+clears its previous error.
+
+The browser walkthrough plays 50 actions, lets the local server accept the
+checkpoint, then drops the reply. Retrying sends the same batch ID, sequence
+and actions. The saved run still has one checkpoint. After clearing that run's
+local cache and reloading, the player resumes at the same cell with both echoes
+on the original ranked run. The walkthrough then interrupts the first submission
+before it reaches the server and retries verification with the same payload.
+
+**Checks.** All 129 tests in 24 files, type checks, lint, and the production build
+passed on Node 24.18.0. The Chromium gallery passed all 120 captures across
+15 states, four viewport sizes and both host colour preferences. At 320×568,
+the save retry and verification retry screens previously measured 668 and
+576 px tall respectively. Both now fit within 568 px.
+
+**Files.** `src/client/expanded/{DailyGame,GameScreen}.tsx`,
+`src/client/styles/global.css`, `tests/browser/{checkpoint-recovery,identity-review}.mjs`,
+and this report.
+
+**Manual review.** Open the [local gallery](.cache/phase7/identity/index.html)
+and review the save retry, resumed game and verification retry at 320 px. On a
+phone, check that both the retry control and board remain visible, then continue
+the run after saving.
+
+**Still open.** This check uses the in-memory local server. Hosted Redis,
+Reddit mobile reloads, device safe areas, unlocked Chamber visual coverage and
+owner visual approval remain pending. Journeys stays disabled.
+
+Suggested commit: `fix: keep ranked run recovery controls visible on phones`.
+
 ## Phase 7 milestone — Phone viewport fit (2026-11-24)
 
 The verified result keeps the score, copy and practice actions, and unlocked

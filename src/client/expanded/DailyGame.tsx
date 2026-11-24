@@ -23,6 +23,7 @@ export function DailyGame() {
   function finishSession(next: PublicRun) {
     pendingMapReveal.current =
       next.mode === 'ranked' && next.status === 'verified';
+    setError('');
     setRun(next);
   }
   const takeMapReveal = useCallback(() => {
@@ -105,35 +106,19 @@ export function DailyGame() {
     );
   if (run?.status === 'active' && session)
     return (
-      <>
-        <GameScreen
-          key={run.runId}
-          preferences={preferences}
-          maze={decodeMaze(run.challenge.maze)}
-          label={run.mode === 'ranked' ? copy.rankedLabel : copy.practiceLabel}
-          session={session}
-          extraControl={signal}
-          verificationFailed={error === copy.submitFailed}
-          retryVerification={() => {
-            setError('');
-            void session.submit();
-          }}
-        />
-        {error && error !== copy.submitFailed && (
-          <div className="screen" role="alert">
-            <p>{error}</p>
-            {error === copy.runConflict ? (
-              <button onClick={() => window.location.reload()}>
-                {copy.reloadRun}
-              </button>
-            ) : (
-              <button onClick={() => void session.flush(true)}>
-                {copy.retrySave}
-              </button>
-            )}
-          </div>
-        )}
-      </>
+      <GameScreen
+        key={run.runId}
+        preferences={preferences}
+        maze={decodeMaze(run.challenge.maze)}
+        label={run.mode === 'ranked' ? copy.rankedLabel : copy.practiceLabel}
+        session={session}
+        extraControl={signal}
+        runError={error}
+        retryVerification={() => {
+          setError('');
+          void session.submit();
+        }}
+      />
     );
   return (
     <main

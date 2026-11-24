@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { createServer } from 'vite';
-import { keysToExit } from './daily-route.mjs';
+import { checkCheckpointRecovery } from './checkpoint-recovery.mjs';
 const { chromium } = await import(
   process.env.PLAYWRIGHT_MODULE ?? 'playwright'
 );
@@ -135,14 +135,27 @@ try {
   await capture('community-echo');
   await page.keyboard.press('Escape');
   assert.ok(await signal.evaluate((el) => el === document.activeElement));
-  const { run } = await (
-    await page.request.get(url + 'api/runs/active')
-  ).json();
+  const remaining = await checkCheckpointRecovery(page, url, capture);
+  let firstSubmission;
+  await page.route(
+    '**/api/runs/submit',
+    (route) => {
+      firstSubmission = route.request().postDataJSON();
+      return route.abort();
+    },
+    { times: 1 }
+  );
   await page.locator('main.game').focus();
-  for (const key of keysToExit(run.challenge.maze)) {
+  for (const key of remaining) {
     await page.keyboard.press(key);
     await page.waitForTimeout(170);
   }
+  const verify = page.getByRole('button', { name: 'Retry verification' });
+  await verify.waitFor();
+  await capture('verification-retry');
+  const retryRequest = page.waitForRequest('**/api/runs/submit');
+  await verify.click();
+  assert.deepEqual((await retryRequest).postDataJSON(), firstSubmission);
   await page.locator('.community-panel canvas').waitFor();
   await capture('verified');
   await page.getByRole('button', { name: 'Compare runs', exact: true }).click();

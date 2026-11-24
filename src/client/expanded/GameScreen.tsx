@@ -27,7 +27,7 @@ export function GameScreen({
   preferences,
   label,
   wonNote,
-  verificationFailed,
+  runError,
   retryVerification,
   session,
 }: {
@@ -36,7 +36,7 @@ export function GameScreen({
   preferences: ReturnType<typeof usePreferences>;
   label?: string;
   wonNote?: string;
-  verificationFailed?: boolean;
+  runError?: string;
   retryVerification?: () => void;
   session?: RunSession;
 }) {
@@ -272,13 +272,36 @@ export function GameScreen({
               {copy.echoes} {snapshot.pulseCount}
             </span>
           </div>
+          {session && runError && runError !== copy.submitFailed && (
+            <div className="run-recovery">
+              <p role="alert">{runError}</p>
+              {runError === copy.syncFailed && (
+                <button
+                  onClick={() => {
+                    screen.current?.focus({ preventScroll: true });
+                    void session.flush(true);
+                  }}
+                >
+                  {copy.retrySave}
+                </button>
+              )}
+              {runError === copy.runConflict && (
+                <button onClick={() => window.location.reload()}>
+                  {copy.reloadRun}
+                </button>
+              )}
+              {runError === copy.runRequestFailed && (
+                <button onClick={restart}>{copy.retry}</button>
+              )}
+            </div>
+          )}
           {snapshot.phase === 'won' ? (
             <section className="result">
               <h2 ref={resultHeading} tabIndex={-1}>
                 {copy.won}
               </h2>
               {session ? (
-                verificationFailed ? (
+                runError === copy.submitFailed ? (
                   <>
                     <p role="alert">{copy.submitFailed}</p>
                     <button className="primary" onClick={retryVerification}>

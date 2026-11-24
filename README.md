@@ -14,7 +14,7 @@ sonar to trace the corridors, then echo again to remember nearby walls. A
 verified escape adds your imprints and walked cells to the installation's
 Community Map. Practice opens after your ranked attempt ends.
 
-The owner has registered `pitch-dark-echoes` and installed version `v0.0.1.2`
+The owner has registered `pitch-dark-echoes` and installed version `v0.0.2`
 for playtesting in `r/pitch_dark_echoes_dev`. Local development still works
 without an account or subreddit. See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md)
 for validation results and remaining platform checks.
@@ -65,13 +65,42 @@ preview has its own configuration.
 ## Reddit playtesting
 
 Registered app: `pitch-dark-echoes`. Test subreddit: `r/pitch_dark_echoes_dev`.
-Owner-reported installed version: `v0.0.1.2`.
+Owner-reported installed version: `v0.0.2`.
 [Open the playtest](https://www.reddit.com/r/pitch_dark_echoes_dev/?playtest=pitch-dark-echoes).
 
 Run `npm run login` if needed, then `npm run dev`; the test subreddit is already
 configured in `devvit.json`. Reuse the existing post. If a post is needed, use
 **Create Pitch Dark: Echoes post** from the moderator menu. Each use creates a
 post, and the route verifies moderator identity from Devvit context.
+
+Daily generation on Reddit requires the global `MAZE_SEED_SECRET` setting.
+On first setup, open a private terminal in the project and run
+`npx devvit settings set MAZE_SEED_SECRET`. Enter a stable private random
+value at the prompt and retain it in your password manager. If a value already
+exists for this app, reuse it. The local Vite adapter uses a fixture key.
+[Devvit settings and secrets](https://developers.reddit.com/docs/capabilities/server/settings-and-secrets)
+
+To check the installation without spending a ranked attempt, open the existing
+post while signed in. Select the expanded game's webview in the browser console
+and run the following. With ranked still available, the expected result is
+challenge HTTP 200, practice HTTP 409 with “Finish the ranked attempt before
+practice.”, and ranked still available afterward. The practice guard runs after
+challenge resolution and the Redis user-state read.
+
+```js
+const activeState = async () => (await fetch('/api/runs/active')).json();
+const before = await activeState();
+console.log('challenge', (await fetch('/api/challenge')).status);
+if (before.run === null && before.rankedAvailable === true) {
+  const response = await fetch('/api/runs/start', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mode: 'practice', requestId: crypto.randomUUID() }),
+  });
+  console.log('practice', response.status, await response.text());
+  console.log('ranked available', (await activeState()).rankedAvailable);
+}
+```
 
 Live desktop/mobile gameplay, inline fit, and user-initiated expansion still
 need verification; successful installation alone does not establish these checks.
@@ -86,8 +115,6 @@ The Devvit `permissions.journeys` setting is also `false`.
 After access is granted, set both values to `true`, rebuild, and upload the
 updated app. `App.Ready` will then be sent once per loaded document; telemetry
 failures do not block gameplay. The local preview always drops telemetry.
-
-The local adapter uses a public fixture key. Production daily generation requires the global secret setting `MAZE_SEED_SECRET`.
 
 ## Decisions and limits
 

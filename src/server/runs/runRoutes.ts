@@ -1,30 +1,62 @@
+import { randomUUID } from 'node:crypto';
+import { ChallengeConfigurationError } from '../challenge/generateChallenge';
+import { copy } from '../../shared/copy';
 import { ActionError } from '../../shared/runs/actions';
 import { Hono } from 'hono';
 import { gameConfig } from '../../shared/config/gameConfig';
-import { RunError, type RunService } from './runService';
+import { RunError, type RunService, type RunStartStage } from './runService';
 import type { SyncRequest } from '../../shared/runs/types';
 export function createRunRoutes(
   service: () => RunService,
   identity: () => string | undefined
 ) {
-  const app = new Hono();
+  const app = new Hono<{
+    Variables: { startStage?: 'request' | RunStartStage };
+  }>();
+  app.use('/start', async (c, next) => {
+    c.set('startStage', 'request');
+    await next();
+  });
   app.use('*', async (c, next) => {
     c.header('Cache-Control', 'no-store');
     if (!identity())
       return c.json({ error: 'Sign in to play a ranked run.' }, 401);
     await next();
   });
-  app.onError((error, c) =>
-    c.json(
+  app.onError((error, c) => {
+    if (error instanceof RunError)
+      return c.json({ error: error.message }, error.status);
+    const stage = c.get('startStage');
+    if (!stage)
+      return c.json({ error: 'Run request failed. Retry safely.' }, 503);
+
+    const missingSeed = error instanceof ChallengeConfigurationError;
+    const code = missingSeed
+      ? 'DAILY_CHALLENGE_NOT_CONFIGURED'
+      : stage === 'challenge.resolve'
+        ? 'DAILY_CHALLENGE_UNAVAILABLE'
+        : 'RUN_START_UNAVAILABLE';
+    // Use a server-generated incident ID. Client idempotency keys are arbitrary input.
+    const requestId = randomUUID();
+    console.error('Run start failed', {
+      operation: 'start',
+      stage: missingSeed ? 'challenge.seed' : stage,
+      requestId,
+      code,
+    });
+    c.header('X-Request-ID', requestId);
+    return c.json(
       {
         error:
-          error instanceof RunError
-            ? error.message
-            : 'Run request failed. Retry safely.',
+          stage === 'challenge.resolve'
+            ? copy.dailyUnavailable
+            : copy.runRequestFailed,
+        code,
+        requestId,
       },
-      error instanceof RunError ? error.status : 503
-    )
-  );
+      503
+    );
+  });
   app.get('/active', async (c) => c.json(await service().active(identity()!)));
   for (const operation of ['start', 'sync', 'submit', 'abandon'] as const)
     app.post('/' + operation, async (c) => {
@@ -80,7 +112,11 @@ export function createRunRoutes(
           (body.mode !== 'ranked' && body.mode !== 'practice')
         )
           throw new RunError('Invalid start request.');
-        return c.json(await s.start(user, body.mode, body.requestId as string));
+        return c.json(
+          await s.start(user, body.mode, body.requestId as string, (stage) =>
+            c.set('startStage', stage)
+          )
+        );
       }
       if (!token(body.runId)) throw new RunError('Invalid run identifier.');
       if (operation === 'sync') {

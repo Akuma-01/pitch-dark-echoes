@@ -1,5 +1,40 @@
 # Implementation status
 
+## Ranked start on Devvit (2026-11-24)
+
+The owner reported an empty HTTP 503 from the installed v0.0.2 playtest.
+The authenticated Devvit settings form declared `MAZE_SEED_SECRET`. The app
+settings response contained no entry for that key. On an uncached UTC day,
+the mounted start route reproduced a 503 when the seed was absent. The
+failure occurred during challenge resolution, before the run transaction.
+Start and active share the Devvit user ID and Redis key. Active can return
+200 without resolving the daily challenge. The previous Hono handler returned
+JSON locally. Available runtime logs did not identify which layer produced
+the empty hosted response.
+
+**Changes.** `src/server/runs/runService.ts` identifies the challenge and
+persistence stages. `src/server/runs/runRoutes.ts` correlates unexpected
+start failures with a server-generated request ID in the JSON, response header
+and log. The log contains only the operation, stage, code and ID.
+`tests/integration/runStartApi.test.ts` exercises the mounted app against
+isolated SDK storage. It covers ranked and practice starts, invalid input,
+authentication, recovery, duplicate starts, missing settings, generation and
+Redis errors, including a lost acknowledgement after commit. A retry in that
+case returns the run already stored by the first request.
+
+**Checks.** On Node 20.20.2 and the repository's pinned 24.18.0, all 144 tests
+in 26 files, type checks, lint and the production build passed. The new suite
+contains 13 tests. The focused run, challenge repository and API suites passed
+all 29 tests on Node 24.18.0.
+
+**Hosted verification pending.** The owner can provision the stable global
+seed and check the installed webview using the practice request documented in
+the [README](README.md#reddit-playtesting). A player with an unused ranked
+attempt should receive the practice guard's HTTP 409 and retain eligibility.
+The live checks in this investigation read settings metadata and logs. No
+ranked attempt, settings write, Redis reset, upload or publication was made.
+Journeys remains disabled.
+
 ## Phase 7 milestone — Forgotten Chamber review and moderator copy (2026-11-24)
 
 New moderator-created posts use “Pitch Dark: Echoes — Daily sonar maze”.

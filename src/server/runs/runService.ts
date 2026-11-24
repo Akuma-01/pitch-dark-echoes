@@ -22,6 +22,8 @@ import type {
 import { gameConfig } from '../../shared/config/gameConfig';
 import type { RunStore, StoredRun, UserRuns } from './runStore';
 
+export type RunStartStage = 'challenge.resolve' | 'run.persist';
+
 export class RunError extends Error {
   constructor(
     message: string,
@@ -123,10 +125,13 @@ export class RunService {
   async start(
     user: string,
     mode: RunMode,
-    requestId: string
+    requestId: string,
+    reportStage?: (stage: RunStartStage) => void
   ): Promise<PublicRun> {
+    reportStage?.('challenge.resolve');
     const challenge = await this.daily(),
       now = this.now();
+    reportStage?.('run.persist');
     return this.store.change(user, (state) => {
       expire(state, now);
       if (state.current?.startRequestId === requestId) {

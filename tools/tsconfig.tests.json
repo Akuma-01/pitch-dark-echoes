@@ -8,6 +8,7 @@
   },
   "include": ["../tests/**/*.ts", "../vitest.config.ts"],
   "references": [
+    { "path": "./tsconfig.vite.json" },
     { "path": "./tsconfig.shared.json" },
     { "path": "./tsconfig.client.json" },
     { "path": "./tsconfig.server.json" }

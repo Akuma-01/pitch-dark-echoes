@@ -19,7 +19,8 @@ export function drawMap(
     const [axis, x, y] = id.split(':'),
       sx = 4 + Number(x) * tile,
       sy = 4 + Number(y) * tile;
-    ctx.globalAlpha = 0.35 + (0.65 * count) / wallPeak;
+    // Keep even a single discovery legible over a heavily walked cell.
+    ctx.globalAlpha = 0.6 + (0.4 * count) / wallPeak;
     ctx.strokeStyle = own.has(id) ? colors.personal : colors.community;
     ctx.lineWidth = own.has(id) ? 4 : 2;
     ctx.beginPath();

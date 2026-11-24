@@ -4,7 +4,8 @@
     "outDir": "../dist/types/tools",
     "tsBuildInfoFile": "../dist/types/tools/tsconfig.vite.tsbuildinfo",
     "types": ["node"],
-    "rootDir": ".."
+    "rootDir": "..",
+    "rewriteRelativeImportExtensions": true
   },
   "include": [
     "../vite.config.ts",

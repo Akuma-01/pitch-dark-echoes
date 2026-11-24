@@ -358,10 +358,19 @@ h2 {
   background: var(--ink);
   border: var(--line) solid var(--imprint);
 }
-.community-panel progress,
-.community-panel meter {
-  accent-color: var(--community);
-  max-width: 100%;
+.signal-gauge {
+  display: inline-flex;
+  width: min(100%, 12rem);
+  height: var(--s2);
+  border: var(--line) solid var(--imprint);
+  background: var(--ink);
+  vertical-align: middle;
+}
+.signal-gauge > span {
+  background: var(--community);
+}
+.comparison .signal-gauge {
+  width: min(25%, 6rem);
 }
 .community-panel button {
   justify-self: start;
@@ -370,6 +379,11 @@ h2 {
   display: flex;
   gap: var(--s2);
   flex-wrap: wrap;
+}
+.preferences [aria-pressed='true'],
+.day-buttons [aria-pressed='true'] {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 .day-buttons [aria-pressed='true'] {
   border-color: var(--phosphor);

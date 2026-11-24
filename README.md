@@ -5,16 +5,14 @@ walls, and contribute verified discoveries to a community map.
 
 Built with Devvit Web, React, TypeScript, Hono, and Canvas. React owns the screens
 and controls; Canvas draws the maze. Movement rules are pure shared TypeScript
-so they can later be replayed on the server.
+and run on both the client and the server.
 
 ## Current milestone
 
-Phase 2 implements a **fixed dark maze with sonar**: send an echo to reveal
-nearby walls, move while it expands, and reach the amber exit. Keyboard/touch
-controls, temporary reveal fading, mute, reduced motion, and restart work locally.
-It does not issue ranked attempts, save results, generate daily mazes, permanently
-imprint walls, or collect community activity yet. Mirror behavior is covered by
-an offline prototype; the playable fixture has no mirrors until Phase 3.
+Each UTC day has one mirrored maze and one ranked attempt per player. Send
+sonar to trace the corridors, then echo again to remember nearby walls. A
+verified escape adds your imprints and walked cells to the installation's
+Community Map. Practice opens after your ranked attempt ends.
 
 The owner has registered `pitch-dark-echoes` and installed version `v0.0.1.2`
 for playtesting in `r/pitch_dark_echoes_dev`. Local development still works
@@ -35,10 +33,10 @@ npm run dev:local
 Open **http://127.0.0.1:5173/** and select **Enter the maze**. Use arrow keys,
 WASD, or the direction buttons to move the cyan diamond to the amber doorway.
 Press **Send echo** (or Space when a control is not focused) to see nearby walls.
-Echoes are unlimited, with a 300 ms interval between activations. Movement uses
+Sonar has a 300 ms cooldown. Ranked replay also enforces per-run limits. Movement uses
 150 ms between steps normally, and 273 ms while any echo expands (55% speed,
 never stacked). Walls appear when reached, hold for 1.4 seconds, then fade for
-0.7 seconds. Restart clears all local pulses and movement state.
+0.7 seconds. Reloading resumes an active run from its checkpoint and any saved local actions.
 
 **Mute sound** and **Reduce motion** persist between visits. Reduced motion
 initially follows your system preference and replaces ring/fade animation with
@@ -89,22 +87,20 @@ After access is granted, set both values to `true`, rebuild, and upload the
 updated app. `App.Ready` will then be sent once per loaded document; telemetry
 failures do not block gameplay. The local preview always drops telemetry.
 
-No global maze secret is needed for this fixed prototype; that belongs to Phase 4.
+The local adapter uses a public fixture key. Production daily generation requires the global secret setting `MAZE_SEED_SECRET`.
 
 ## Decisions and limits
 
-The cardinal sonar model checks corridor sides and stops at solid walls; it
-does not bend around ordinary corners. Its shared trace uses integer steps,
-independent of Canvas animation. Flat-wall reflection retraces a narrow corridor
-in the offline experiment; mirror-cell turns reveal otherwise hidden geometry,
-so they are the proposed Phase 3 direction. The inline screen contains no maze
-geometry. No fake leaderboard or community data is used. The visual contract is in
-[docs/IDENTITY.md](docs/IDENTITY.md).
+Sonar traces cardinal grid steps. A mirror turns the signal at a cell, so the
+client and server can reproduce a reflection using the same integer operations.
+The inline preview shows counts; the exact Community Map opens after a verified
+ranked finish. See [the visual identity](docs/IDENTITY.md) for how temporary
+reveals, permanent imprints and mirrors look and sound.
 
-Client-side exit detection is only prototype feedback. It is not a trusted
-score. Later ranked results must be reconstructed by server replay. Even then,
-responsive local movement requires the active maze on the client, so replay
-and timing checks provide practical integrity controls, not perfect anti-cheat.
+Server replay derives collisions, imprints, the walked route and echo cost from
+the action log. A player can inspect the maze in the client or automate a legal
+sequence of inputs. Replay verifies what the moves could accomplish; it cannot
+establish who chose them.
 
 The scaffold comes from Reddit's [React template](https://github.com/reddit/devvit-template-react)
 at `97a03bbe8ebf84b79e2e4fc1a3f84cb17aab8bd9`; its BSD license is retained.

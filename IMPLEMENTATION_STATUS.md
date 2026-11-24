@@ -1,5 +1,53 @@
 # Implementation status
 
+## Phase 7 milestone — Local accessibility checks and owner review (2026-11-23)
+
+Selected preferences and map days have a visible underline. Community Echo
+and histogram values use token-styled bars with progressbar/meter semantics.
+The minimum contrast for a low-count community wall over the busiest walked
+cell rose from about 2.07:1 to 3.27:1. The README now describes the playable
+daily game, server replay and its integrity limits.
+
+**Verification.** All 129 tests in 24 files passed, including new checks for
+4.5:1 text contrast, 3:1 graphic/border contrast, and the composited community
+wall on a shaded cell. The checks cover steady-state colours; the deliberate
+temporary sonar fade still ends at zero opacity. The Vite production build
+checks decoded literals and template segments in the central UI copy module
+for placeholder words, emoji and repeated exclamation marks. An isolated copy
+of the project with “Welcome” introduced in that module failed the actual
+production build with the offending line. Type checks, lint, production build
+and diff checks passed on the unmodified copy strings.
+
+**Owner review.** Open the [local gallery](.cache/phase7/identity/index.html).
+Its 88 screenshots cover loading, server error, offline, empty inline entry
+and locked Chamber progress, ranked lobby, end confirmation, play with
+imprints, verified result, expanded comparisons, practice and unfinished run.
+Each was captured at widths 320, 375, 430 and 1280 with both light and dark
+Chromium host preferences. The app uses its dark instrument palette in both.
+All visible buttons and disclosure controls measured at least 44×44 CSS px,
+and no captured page overflowed horizontally. The browser exercised reconnect
+and retry, keyboard entry, mute, dialog cancellation and a verified completion.
+Screenshots are local ignored artifacts. To regenerate them with Node 24 and
+the existing external Playwright tooling, run
+`node tests/browser/identity-review.mjs`; `PLAYWRIGHT_MODULE` and
+`CHROMIUM_PATH` can select the tooling and browser.
+
+**Limits and next work.** Long results and below-board community content scroll
+vertically on phones. Full v3 viewport-fit acceptance remains open. Host colour
+emulation does not verify Reddit's embed height, chrome or real touch behavior.
+Owner visual sign-off, live mobile testing, and captures of the unlocked Chamber
+and less common recovery states remain pending. The moderator post title still
+uses the scaffold's prototype wording covered by an existing integration test.
+Phase 7 remains open; Journeys is disabled.
+
+Files: `src/client/community/{Community.tsx,mapLayer.ts}`,
+`src/client/styles/global.css`, `tools/local/auditCopy.ts`, `vite.config.ts`,
+`tools/tsconfig.{tests,vite}.json`, `tests/unit/identity.test.ts`,
+`tests/browser/{identity-review,daily-route,map-reveal}.mjs`, `README.md`,
+`docs/IDENTITY.md` and this report.
+
+Suggested commit: `test: enforce UI identity checks and improve map contrast`.
+
 ## Phase 7 milestone — Daily entry and copyable results (2026-11-23)
 
 The inline card introduces sonar and the exit. The card and ranked lobby label

@@ -80,7 +80,19 @@ Voice is short and operator-like: “Passage clear.”, “Wall. Try another dir
 community state, and success are authored states. All interface copy lives in
 `src/shared/copy.ts`. No emoji, marketing filler, or invented community activity.
 
-Owner screenshot review and the full Phase 7 contrast/copy audit remain pending.
+## Phase 7 audit
+
+Selected days and preferences use an underline as well as colour. Community
+progress and histogram bars share an outlined track with a green fill and a
+labelled numeric value. Map wall opacity starts at 60%, preserving at least
+3:1 contrast on the brightest walked-cell shading. Sonar retains its temporary
+reveal and fade timings.
+
+Tests check the text and graphic token pairs and the contrast of composited map
+walls. Production builds check literals in the UI copy module. The local
+[screenshot review](../.cache/phase7/identity/index.html) includes light and
+dark host preferences. See the status report for coverage and pending owner
+and live Reddit checks.
 
 ## Phase 3 — remembered walls and mirrors
 

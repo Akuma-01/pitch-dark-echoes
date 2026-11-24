@@ -37,6 +37,30 @@ function useResource<T>(path: string) {
     retry: () => retry((n) => n + 1),
   };
 }
+function SignalGauge({
+  value,
+  max,
+  label,
+  role,
+}: {
+  value: number;
+  max: number;
+  label: string;
+  role: 'progressbar' | 'meter';
+}) {
+  return (
+    <span
+      className="signal-gauge"
+      role={role}
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuenow={value}
+      aria-valuemax={max}
+    >
+      <span style={{ width: `${(100 * value) / max}%` }} />
+    </span>
+  );
+}
 export function CommunitySignal({
   open,
   onDay,
@@ -75,8 +99,9 @@ export function CommunitySignal({
   return (
     <section className="community-panel">
       <h2>{copy.communityEcho}</h2>
-      <progress
-        aria-label={copy.chamberProgress}
+      <SignalGauge
+        role="progressbar"
+        label={copy.chamberProgress}
         value={Math.min(data.total, data.target)}
         max={data.target}
       />
@@ -185,11 +210,11 @@ export function CommunityResults(reveal: MapReveal) {
             <ul>
               {Object.entries(ranks.histogram).map(([cost, count]) => (
                 <li key={cost}>
-                  <meter
-                    min={0}
+                  <SignalGauge
+                    role="meter"
                     max={Math.max(1, ...Object.values(ranks.histogram))}
                     value={count}
-                    aria-label={copy.costCount(cost, count)}
+                    label={copy.costCount(cost, count)}
                   />{' '}
                   {copy.costCount(cost, count)}{' '}
                   {ranks.ownCost === Number(cost) ? copy.player : ''}

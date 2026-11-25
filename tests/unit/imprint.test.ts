@@ -191,6 +191,8 @@ describe('final mirror-cell mechanic', () => {
             cell: { x: 2, y: 2 },
             direction: expected[orientation][direction],
             distanceUnits: 1,
+            lane: 8,
+            turn: { orientation, x: 8, y: 8 },
           });
           expect(
             trace.reflectedSegments.every((s) => s.distanceUnits <= 2)
@@ -207,9 +209,65 @@ describe('final mirror-cell mechanic', () => {
       (s) => s.cell.x === 2 && s.cell.y === 3
     );
     expect(later?.direction).toBe('S');
+    expect(later?.turn).toBeUndefined();
     expect(trace.reflectedSegments.length).toBeLessThanOrEqual(4 * 21);
     expect(traceSonar(maze, { x: 1, y: 2 }, 20)).toEqual(trace);
   });
+  it.each([
+    {
+      walls: ['H:2:2', 'V:2:2'],
+      orientation: '/',
+      x: 3,
+      y: 3,
+      origin: { x: 3, y: 2 },
+      direction: 'S',
+    },
+    {
+      walls: ['H:2:2', 'V:3:2'],
+      orientation: '\\',
+      x: 13,
+      y: 3,
+      origin: { x: 1, y: 2 },
+      direction: 'S',
+    },
+    {
+      walls: ['H:2:3', 'V:3:2'],
+      orientation: '/',
+      x: 13,
+      y: 13,
+      origin: { x: 2, y: 1 },
+      direction: 'W',
+    },
+    {
+      walls: ['H:2:3', 'V:2:2'],
+      orientation: '\\',
+      x: 3,
+      y: 13,
+      origin: { x: 2, y: 1 },
+      direction: 'E',
+    },
+  ] as const)(
+    'anchors the reflected leg to the closed corner at $x,$y',
+    ({ walls, orientation, x, y, origin, direction }) => {
+      const legacy = testMaze(5, 5, walls, { 'C:2:2': orientation });
+      for (const maze of [legacy, toCompactMaze(legacy)]) {
+        const leg = traceSonar(maze, origin, 2).reflectedSegments;
+        expect(leg).toHaveLength(2);
+        expect(leg[0]).toEqual({
+          cell: { x: 2, y: 2 },
+          direction,
+          distanceUnits: 1,
+          lane: direction === 'S' ? x : y,
+          turn: { orientation, x, y },
+        });
+        expect(leg[1]?.lane).toBe(leg[0]?.lane);
+        expect(leg[1]?.turn).toBeUndefined();
+        expect(traceSonar(maze, { x: 2, y: 2 }, 2).reflectedSegments).toEqual(
+          []
+        );
+      }
+    }
+  );
   it('preserves movement topology while the fixture reveals around its corner', () => {
     const maze = createMirrorMaze();
     const reflected = traceSonar(maze, maze.start, 6);

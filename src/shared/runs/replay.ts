@@ -1,6 +1,7 @@
 import { gameConfig } from '../config/gameConfig';
 import { cellId } from '../maze/mazeIds';
-import { mirrorAt, type Maze } from '../maze/compactMaze';
+import type { Maze } from '../maze/compactMaze';
+import { mirrorMountAt, type MirrorMount } from '../maze/mirrorMount';
 import { simulateMove } from '../movement/simulateMove';
 import { traceSonar } from '../sonar/traceSonar';
 import { applyImprintPulse, emptyImprintHistory } from '../imprint/echoImprint';
@@ -26,7 +27,7 @@ export function replay(maze: Maze, log: unknown) {
   const walked = new Set([cellId(position)]);
   const mirrors = new Map<
     string,
-    { position: CellPosition; orientation: '/' | '\\'; arrivedAtMs: number }
+    { position: CellPosition; mount: MirrorMount; arrivedAtMs: number }
   >();
   for (const action of expand(checked.actions)) {
     if (position.x === maze.exit.x && position.y === maze.exit.y)
@@ -63,11 +64,11 @@ export function replay(maze: Maze, log: unknown) {
         position,
         ...result.reflectedSegments.map((s) => s.cell),
       ]) {
-        const orientation = mirrorAt(maze, cell);
-        if (orientation)
+        const mount = mirrorMountAt(maze, cell);
+        if (mount)
           mirrors.set(cellId(cell), {
             position: cell,
-            orientation,
+            mount,
             arrivedAtMs: 0,
           });
       }

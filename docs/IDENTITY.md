@@ -21,7 +21,8 @@ surrounding controls stay quiet and practical.
 Text uses text/muted/phosphor/amber on ink or panel; primary buttons use ink on
 phosphor. Walls and control boundaries use imprint. Never communicate state
 with colour alone: a diamond is the player, an open doorway is the exit, and
-collision/completion have visible text. Future mirrors also need hatching.
+collision/completion have visible text. Mirrors have an angled frame and an
+asymmetric edge highlight.
 
 Typography: **Trebuchet MS** for the restrained display title, **Verdana** for
 UI and reading, with sans-serif fallbacks. These system families keep the first
@@ -102,11 +103,11 @@ normally 3–5 CSS pixels across, capped at a quarter cell on very small boards.
 A fresh echo widens the rims by increasing the outer width up to 25% and
 lights them in `phosphor`. As it fades, remembered walls settle to narrower
 `imprint` rims. Walls the player's echoes have yet to reach stay dark.
-A mirror uses the `mirror` token, a diagonal slash with three hatch marks, and
-short arrowheads along the reached reflected path. Tiles appear only when a
-pulse reaches them and remain as learned landmarks until restart. Arrowheads
-arrive with the deterministic trace; reduced motion keeps them steady until
-expiry. No rotating tile, screen shake, glow or idle animation is added.
+A silver-blue mirror panel spans the two closed sides of a corridor bend.
+A thin cyan frame and short pale highlight mark its face. Arrowheads leave
+the panel at the trace's turn point. A reflection lights its face for 240 ms.
+Reduced motion holds that cue steady until expiry. Discovered mirrors remain
+visible after the pulse fades and on checkpoint recovery.
 
 The first reflection in an accepted pulse schedules a quieter, higher dry tone
 (880 Hz to 440 Hz over 100 ms) at its arrival offset. It shares the existing mute,

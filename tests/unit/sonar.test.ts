@@ -88,6 +88,8 @@ describe('mirror-cell experiment', () => {
         cell: { x: 1, y: 1 },
         direction,
         distanceUnits: 1,
+        lane: 8,
+        turn: { orientation, x: 8, y: 8 },
       });
     }
   );

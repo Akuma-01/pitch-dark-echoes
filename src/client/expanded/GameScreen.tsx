@@ -157,7 +157,8 @@ export function GameScreen({
       const segments = controller.getSnapshot().pulses.at(-1)!.result
         .reflectedSegments;
       const first = segments.reduce(
-        (step, segment) => Math.min(step, segment.distanceUnits),
+        (step, segment) =>
+          segment.turn ? Math.min(step, segment.distanceUnits) : step,
         Infinity
       );
       void audio.current?.ping(

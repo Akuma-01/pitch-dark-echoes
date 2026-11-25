@@ -1,6 +1,11 @@
 import { cellId, directions, offsets } from '../maze/mazeIds';
 import type { CellPosition, Direction } from '../types/maze';
-import { edgeAt, hasCell, mirrorAt, type Maze } from '../maze/compactMaze';
+import { edgeAt, hasCell, type Maze } from '../maze/compactMaze';
+import {
+  mirrorCellUnits,
+  mirrorMountAt,
+  type MirrorMount,
+} from '../maze/mirrorMount';
 
 const perpendicular: Record<Direction, readonly Direction[]> = {
   N: ['W', 'E'],
@@ -17,13 +22,17 @@ export type WallArrival = Readonly<{
   distanceUnits: number;
   arrivalStep: number;
 }>;
+type ReflectedSegment = Readonly<{
+  cell: CellPosition;
+  direction: Direction;
+  distanceUnits: number;
+  turn?: MirrorMount;
+  // Perpendicular offset of the outgoing ray, in mirrorCellUnits.
+  lane: number;
+}>;
 export type SonarResult = Readonly<{
   wallArrivalData: readonly WallArrival[];
-  reflectedSegments: readonly {
-    cell: CellPosition;
-    direction: Direction;
-    distanceUnits: number;
-  }[];
+  reflectedSegments: readonly ReflectedSegment[];
 }>;
 
 export function traceSonar(
@@ -42,11 +51,7 @@ export function traceSonar(
     );
   }
   const hits = new Map<string, number>();
-  const reflectedSegments: {
-    cell: CellPosition;
-    direction: Direction;
-    distanceUnits: number;
-  }[] = [];
+  const reflectedSegments: ReflectedSegment[] = [];
   const detect = (id: string | null | undefined, distance: number) => {
     if (id && ('cells' in maze || maze.walls[id]))
       hits.set(id, Math.min(distance, hits.get(id) ?? distance));
@@ -55,13 +60,16 @@ export function traceSonar(
     let direction = initialDirection;
     let cell = { ...origin };
     let reflected = false;
+    let lane = mirrorCellUnits / 2;
     const visited = new Set<string>();
     for (let step = 0; step <= rangeCells; step++) {
       const id = cellId(cell);
-      const mirror = mirrorAt(maze, cell);
       // A mirror turns an entering trace, never one launched from its own cell.
-      if (step > 0 && mirror && !reflected) {
-        direction = turns[mirror][direction];
+      const turn =
+        step > 0 && !reflected ? mirrorMountAt(maze, cell) : undefined;
+      if (turn) {
+        direction = turns[turn.orientation][direction];
+        lane = offsets[direction].x === 0 ? turn.x : turn.y;
         reflected = true;
       }
       const visit = `${id}:${direction}`;
@@ -73,6 +81,8 @@ export function traceSonar(
           cell: { ...cell },
           direction,
           distanceUnits: step,
+          lane,
+          ...(turn && { turn }),
         });
       for (const side of perpendicular[direction])
         detect(edgeAt(maze, cell, side), step);

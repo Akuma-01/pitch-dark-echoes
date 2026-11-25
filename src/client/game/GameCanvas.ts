@@ -1,4 +1,5 @@
 import type { Maze } from '../../shared/maze/compactMaze';
+import { mirrorCellUnits } from '../../shared/maze/mirrorMount';
 import { offsets } from '../../shared/maze/mazeIds';
 import { gameConfig } from '../../shared/config/gameConfig';
 
@@ -28,6 +29,8 @@ export class GameCanvas {
   private temporaryWallColors: string[] = [];
   private permanentWallColors: string[] = [];
   private mirror = '';
+  private highlight = '';
+  private readonly mirrorLight: Float32Array;
   private previousImprints: GameSnapshot['imprints'] | undefined;
   private readonly imprintTimes: Float64Array;
   private ringOpacity = 0;
@@ -38,6 +41,7 @@ export class GameCanvas {
   ) {
     this.context = canvas.getContext('2d');
     this.visuals = new SonarVisuals(maze.width, maze.height);
+    this.mirrorLight = new Float32Array(maze.width * maze.height);
     this.imprintTimes = new Float64Array(this.visuals.walls.length).fill(
       Infinity
     );
@@ -57,6 +61,7 @@ export class GameCanvas {
     this.temporaryWallColors = wallFadeColors(this.panel, this.phosphor);
     this.permanentWallColors = wallFadeColors(color('imprint'), this.phosphor);
     this.mirror = color('mirror');
+    this.highlight = color('text');
     this.ringOpacity = Number(color('echo-ring-opacity'));
     this.ringWidth = Number(color('echo-ring-width'));
   }
@@ -121,26 +126,9 @@ export class GameCanvas {
       }
       context.restore();
     }
-    // Hatching and directional arrowheads communicate reflection without colour or motion.
+    this.mirrorLight.fill(0);
     context.strokeStyle = this.mirror;
     context.lineWidth = 1.5;
-    for (const tile of snapshot.mirrors) {
-      if (now < tile.arrivedAtMs) continue;
-      const x = margin + (tile.position.x + 0.5) * cell;
-      const y = margin + (tile.position.y + 0.5) * cell;
-      const slope = tile.orientation === '/' ? -1 : 1;
-      const radius = cell * 0.24;
-      context.beginPath();
-      context.moveTo(x - radius, y - slope * radius);
-      context.lineTo(x + radius, y + slope * radius);
-      for (let k = -1; k <= 1; k++) {
-        const hx = x + k * radius * 0.65,
-          hy = y + slope * k * radius * 0.65;
-        context.moveTo(hx, hy);
-        context.lineTo(hx - radius * 0.3, hy + slope * radius * 0.3);
-      }
-      context.stroke();
-    }
     for (const pulse of snapshot.pulses)
       for (const segment of pulse.result.reflectedSegments) {
         const age =
@@ -153,13 +141,32 @@ export class GameCanvas {
           reducedMotion || age <= gameConfig.revealHoldMs
             ? 1
             : 1 - (age - gameConfig.revealHoldMs) / gameConfig.revealFadeMs;
-        const x = margin + (segment.cell.x + 0.5) * cell;
-        const y = margin + (segment.cell.y + 0.5) * cell;
         const direction = offsets[segment.direction];
+        const turn = segment.turn;
+        if (turn && age < gameConfig.mirrorHighlightMs) {
+          const index = segment.cell.y * maze.width + segment.cell.x;
+          const light = reducedMotion
+            ? 1
+            : 1 - age / gameConfig.mirrorHighlightMs;
+          this.mirrorLight[index] = Math.max(this.mirrorLight[index]!, light);
+        }
+        const lane = segment.lane / mirrorCellUnits;
+        const cx = turn
+          ? turn.x / mirrorCellUnits
+          : direction.x === 0
+            ? lane
+            : 0.5;
+        const cy = turn
+          ? turn.y / mirrorCellUnits
+          : direction.y === 0
+            ? lane
+            : 0.5;
+        const x = margin + (segment.cell.x + cx) * cell;
+        const y = margin + (segment.cell.y + cy) * cell;
         const dx = direction.x * cell * 0.2,
           dy = direction.y * cell * 0.2;
         context.beginPath();
-        context.moveTo(x - dx, y - dy);
+        context.moveTo(turn ? x : x - dx, turn ? y : y - dy);
         context.lineTo(x + dx, y + dy);
         context.moveTo(
           x + dx - dx * 0.5 - dy * 0.5,
@@ -173,6 +180,44 @@ export class GameCanvas {
         context.stroke();
       }
     context.globalAlpha = 1;
+    for (const tile of snapshot.mirrors) {
+      if (now < tile.arrivedAtMs) continue;
+      const { position, mount } = tile;
+      const x = margin + (position.x + mount.x / mirrorCellUnits) * cell;
+      const y = margin + (position.y + mount.y / mirrorCellUnits) * cell;
+      const halfLength = cell * (3 / mirrorCellUnits) * Math.SQRT2;
+      const depth = cell * 0.13;
+      context.save();
+      context.translate(x, y);
+      context.rotate(mount.orientation === '/' ? -Math.PI / 4 : Math.PI / 4);
+      context.fillStyle = this.phosphor;
+      context.fillRect(-halfLength, -depth / 2, halfLength * 2, depth);
+      context.fillStyle = this.mirror;
+      context.fillRect(
+        -halfLength + depth * 0.32,
+        -depth * 0.3,
+        halfLength * 2 - depth * 0.64,
+        depth * 0.6
+      );
+      context.fillStyle = this.highlight;
+      context.fillRect(
+        -halfLength * 0.64,
+        -depth * 0.32,
+        halfLength * 0.55,
+        depth * 0.24
+      );
+      const light = this.mirrorLight[position.y * maze.width + position.x]!;
+      if (light > 0) {
+        context.globalAlpha = light;
+        context.fillRect(
+          -halfLength + depth * 0.32,
+          -depth * 0.3,
+          halfLength * 2 - depth * 0.64,
+          depth * 0.6
+        );
+      }
+      context.restore();
+    }
     const exitX = margin + (maze.exit.x + 0.5) * cell;
     const exitY = margin + (maze.exit.y + 0.5) * cell;
     context.strokeStyle = this.amber;

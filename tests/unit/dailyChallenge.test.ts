@@ -109,6 +109,10 @@ describe('daily generation', () => {
                   (s) => s.cell.x === x && s.cell.y === y
                 );
                 expect(segment).toBeDefined();
+                const mount = segment!.turn!;
+                expect(mount.orientation).toBe(mirrorAt(maze, { x, y }));
+                expect(mount.x).toBe(edgeAt(maze, { x, y }, 'W') ? 3 : 13);
+                expect(mount.y).toBe(edgeAt(maze, { x, y }, 'N') ? 3 : 13);
                 expect(edgeAt(maze, { x, y }, segment!.direction)).toBeNull();
               }
           }

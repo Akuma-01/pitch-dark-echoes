@@ -4,7 +4,8 @@ import {
   applyImprintPulse,
   emptyImprintHistory,
 } from '../../shared/imprint/echoImprint';
-import { mirrorAt, type Maze } from '../../shared/maze/compactMaze';
+import type { Maze } from '../../shared/maze/compactMaze';
+import { mirrorMountAt, type MirrorMount } from '../../shared/maze/mirrorMount';
 import { gameConfig } from '../../shared/config/gameConfig';
 import { simulateMove } from '../../shared/movement/simulateMove';
 import { traceSonar } from '../../shared/sonar/traceSonar';
@@ -21,7 +22,7 @@ export type GameSnapshot = Readonly<{
   imprints: readonly { wallId: string; arrivedAtMs: number }[];
   mirrors: readonly {
     position: CellPosition;
-    orientation: '/' | '\\';
+    mount: MirrorMount;
     arrivedAtMs: number;
   }[];
   position: CellPosition;
@@ -202,20 +203,23 @@ export class GameController {
     );
     this.history = imprint.history;
     const mirrors = [...this.snapshot.mirrors];
-    const revealMirror = (position: CellPosition, step: number) => {
-      const orientation = mirrorAt(this.maze, position);
-      if (!orientation) return;
+    const revealMirror = (
+      position: CellPosition,
+      step: number,
+      mount = mirrorMountAt(this.maze, position)
+    ) => {
+      if (!mount) return;
       const arrivedAtMs = now + step * gameConfig.sonarStepMs;
       const index = mirrors.findIndex(
         (m) => m.position.x === position.x && m.position.y === position.y
       );
-      if (index < 0) mirrors.push({ position, orientation, arrivedAtMs });
+      if (index < 0) mirrors.push({ position, mount, arrivedAtMs });
       else if (arrivedAtMs < mirrors[index]!.arrivedAtMs)
-        mirrors[index] = { position, orientation, arrivedAtMs };
+        mirrors[index] = { position, mount, arrivedAtMs };
     };
     revealMirror(origin, 0);
     for (const segment of pulse.result.reflectedSegments)
-      revealMirror(segment.cell, segment.distanceUnits);
+      revealMirror(segment.cell, segment.distanceUnits, segment.turn);
     this.snapshot = {
       ...this.snapshot,
       mirrors,

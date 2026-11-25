@@ -5,6 +5,7 @@ import { createServer } from 'vite';
 import { checkUnlockedChamber } from './unlocked-chamber.mjs';
 import { checkCheckpointRecovery } from './checkpoint-recovery.mjs';
 import { checkCorridorWalls } from './corridor-walls.mjs';
+import { checkMirrorPanel } from './mirror-panel.mjs';
 const { chromium } = await import(
   process.env.PLAYWRIGHT_MODULE ?? 'playwright'
 );
@@ -103,6 +104,7 @@ try {
   await page.getByRole('button', { name: 'Try again' }).click();
   await page.getByRole('progressbar').waitFor();
   await checkCorridorWalls(page);
+  await checkMirrorPanel(page);
   await capture('entry');
   await page.getByRole('button', { name: 'Enter the maze' }).focus();
   await page.keyboard.press('Enter');

@@ -8,6 +8,7 @@ import {
   validateCompactMaze,
 } from '../maze/compactMaze';
 import { directions, offsets } from '../maze/mazeIds';
+import { cornerMirror } from '../maze/mirrorMount';
 
 export function seededRandom(seed: number): () => number {
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff)
@@ -72,13 +73,12 @@ export function validateGeneratedMaze(maze: CompactMaze): {
     if (value & (MIRROR_FORWARD | MIRROR_BACKWARD)) {
       const start = i === maze.start.y * maze.width + maze.start.x,
         exit = i === maze.exit.y * maze.width + maze.exit.x;
-      const forward = open === 9 || open === 6,
-        backward = open === 3 || open === 12;
+      const mount = cornerMirror(value);
       if (
         start ||
         exit ||
-        (!forward && !backward) ||
-        Boolean(value & MIRROR_FORWARD) !== forward
+        !mount ||
+        Boolean(value & MIRROR_FORWARD) !== (mount.orientation === '/')
       )
         throw new Error('Invalid mirror placement.');
       mirrors++;
@@ -165,17 +165,16 @@ function carveMaze(
   };
   const candidates: number[] = [];
   for (let i = 1; i < maze.cells.length; i++) {
-    const open = ~maze.cells[i]! & 15;
-    if (i !== farthest && [3, 6, 9, 12].includes(open)) candidates.push(i);
+    if (i !== farthest && cornerMirror(maze.cells[i]!)) candidates.push(i);
   }
   for (let i = candidates.length - 1; i > 0; i--) {
     const j = random() % (i + 1);
     [candidates[i], candidates[j]] = [candidates[j]!, candidates[i]!];
   }
   for (const index of candidates.slice(0, mirrorCount)) {
-    const open = ~maze.cells[index]! & 15;
+    const mount = cornerMirror(maze.cells[index]!)!;
     maze.cells[index]! |=
-      open === 9 || open === 6 ? MIRROR_FORWARD : MIRROR_BACKWARD;
+      mount.orientation === '/' ? MIRROR_FORWARD : MIRROR_BACKWARD;
   }
   validateCompactMaze(placed);
   return placed;

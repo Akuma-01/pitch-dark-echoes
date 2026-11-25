@@ -34,6 +34,7 @@ export const gameConfig = {
   reflectionFrequencyHz: 880,
   reflectionEndFrequencyHz: 440,
   reflectionDurationMs: 100,
+  mirrorHighlightMs: 240,
   reflectionGain: 0.04,
   sonarStepMs: 120,
   sonarCooldownMs: 300,

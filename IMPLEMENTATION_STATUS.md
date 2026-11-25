@@ -1,5 +1,32 @@
 # Implementation status
 
+## Gameplay upgrade, milestone 4 — Corner mirror panels (2026-11-25)
+
+Daily generation already selected cells with exactly two open sides forming
+a turn. Generation, validation and sonar now share the four corner mounts.
+Each mount locates the panel between the bend's two closed walls. The tracer
+emits the exact turn point in sixteenths of a cell and carries its offset
+down the outgoing leg. The client uses those coordinates for the silver
+panel, reflected arrow and a 240 ms highlight. A pulse launched on a mirror
+can discover it without lighting the reflection cue. Passing a second mirror
+on the same ray also preserves discovery without another turn.
+
+Candidate order, random draws, orientation bits, integer wall arrival times
+and movement topology are preserved. Existing daily puzzles and the Chamber
+derive their mounts directly from the stored maze. Freestanding mirrors in
+hand-authored test layouts retain their centre point.
+
+**Files.** Shared `maze/mirrorMount.ts`, `challenge/generateMaze.ts`,
+`sonar/traceSonar.ts`, `runs/replay.ts`, `config/gameConfig.ts` and `copy.ts`;
+client `game/GameController.ts`, `game/GameCanvas.ts` and
+`expanded/GameScreen.tsx`; `docs/IDENTITY.md`; unit tests for sonar, imprint and
+daily generation; browser `mirror-panel.mjs` and `identity-review.mjs`; this report.
+
+**Verification pending.** Added cases for the four mounts, outgoing direction
+and offset, later mirrors and the panel's arrival and illumination in reduced
+motion. The test, lint, type-check, production build and browser runs remain
+queued for combined verification. Next is player and partner character rendering.
+
 ## Gameplay upgrade, milestone 3 — Corridor walls (2026-11-25)
 
 Revealed walls now have two illuminated rims around a dark centre on their

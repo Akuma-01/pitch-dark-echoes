@@ -109,15 +109,19 @@ export function GameScreen({
       frame = 0;
       const now = performance.now();
       controller.advance(now);
-      renderer.draw(controller.getSnapshot(), now, preferences.reducedMotion);
+      const state = controller.getSnapshot();
+      const walking = renderer.draw(state, now, preferences.reducedMotion);
       if (
-        controller.getSnapshot().pulses.length ||
-        controller.getSnapshot().expanding
+        walking ||
+        controller.walkingInputActive ||
+        state.pulses.length ||
+        state.expanding
       )
         schedule();
     };
     const visibility = () => {
       if (document.hidden) {
+        controller.clearMovement();
         cancelAnimationFrame(frame);
         frame = 0;
       } else schedule();
@@ -128,9 +132,15 @@ export function GameScreen({
     });
     observer.observe(element);
     const unsubscribe = controller.subscribe(schedule);
+    const stopMovement = () => controller.clearMovement();
+    window.addEventListener('blur', stopMovement);
+    window.addEventListener('pagehide', stopMovement);
     document.addEventListener('visibilitychange', visibility);
     render();
     return () => {
+      stopMovement();
+      window.removeEventListener('blur', stopMovement);
+      window.removeEventListener('pagehide', stopMovement);
       renderer.dispose();
       observer.disconnect();
       unsubscribe();
@@ -169,6 +179,18 @@ export function GameScreen({
       ref={screen}
       tabIndex={-1}
       className="screen game"
+      onBlur={(event) => {
+        const next = event.relatedTarget;
+        if (
+          !(next instanceof HTMLElement) ||
+          !event.currentTarget.contains(next) ||
+          next.closest('dialog')
+        )
+          controller.clearMovement();
+      }}
+      onKeyUp={(event) =>
+        controller.releaseMovement(event.code || event.key.toLowerCase())
+      }
       onKeyDown={(event) => {
         const target = event.target;
         if (target instanceof HTMLElement && target.closest('dialog')) return;
@@ -192,7 +214,10 @@ export function GameScreen({
         const direction = movementKey(event.nativeEvent, editing);
         if (direction) {
           event.preventDefault();
-          controller.move(direction);
+          controller.holdMovement(
+            event.code || event.key.toLowerCase(),
+            direction
+          );
         }
         // Native repeat must not scroll the viewport while the maze owns input.
         else if (
@@ -353,7 +378,13 @@ export function GameScreen({
                   )}
                 </p>
               </div>
-              <MovementPad onMove={(direction) => controller.move(direction)} />
+              <MovementPad
+                onHold={(source, direction) =>
+                  controller.holdMovement(source, direction)
+                }
+                onRelease={(source) => controller.releaseMovement(source)}
+                onMove={(direction) => controller.move(direction)}
+              />
             </div>
           )}
           <div className="preferences">

@@ -9,7 +9,12 @@ import { gameConfig } from '../../shared/config/gameConfig';
 import { simulateMove } from '../../shared/movement/simulateMove';
 import { traceSonar } from '../../shared/sonar/traceSonar';
 import type { SonarComputer } from './SonarComputer';
-import { isExpanding, pulseLifetimeMs, type Pulse } from './sonarVisibility';
+import {
+  expansionMs,
+  isExpanding,
+  pulseLifetimeMs,
+  type Pulse,
+} from './sonarVisibility';
 import type { CellPosition, Direction } from '../../shared/types/maze';
 
 export type GameSnapshot = Readonly<{
@@ -20,6 +25,7 @@ export type GameSnapshot = Readonly<{
     arrivedAtMs: number;
   }[];
   position: CellPosition;
+  step: { from: CellPosition; startedAtMs: number; durationMs: number } | null;
   steps: number;
   attempts: number;
   feedback: 'ready' | 'moved' | 'collision' | 'won' | 'echoSent';
@@ -30,6 +36,32 @@ export type GameSnapshot = Readonly<{
 }>;
 
 export class GameController {
+  private heldInputs = new Map<string | number, Direction>();
+  private heldDirection: Direction | undefined;
+  get walkingInputActive(): boolean {
+    return this.heldDirection !== undefined;
+  }
+  holdMovement(source: string | number, direction: Direction): void {
+    if (this.snapshot.phase !== 'playing' || this.heldInputs.has(source))
+      return;
+    this.heldInputs.set(source, direction);
+    this.heldDirection = direction;
+    const before = this.snapshot;
+    this.move(direction);
+    // Wake the frame loop even when the first attempt falls inside a cooldown.
+    if (this.snapshot === before && this.walkingInputActive)
+      this.listeners.forEach((listener) => listener());
+  }
+  releaseMovement(source: string | number): void {
+    if (!this.heldInputs.delete(source)) return;
+    this.heldDirection = undefined;
+    for (const direction of this.heldInputs.values())
+      this.heldDirection = direction;
+  }
+  clearMovement(): void {
+    this.heldInputs.clear();
+    this.heldDirection = undefined;
+  }
   private recoveredExpansionUntil = -Infinity;
   private actionListener: ((action: Action) => void) | undefined;
   private allowAction: ((action: Action) => boolean) | undefined;
@@ -41,6 +73,7 @@ export class GameController {
     this.actionListener = listener;
   }
   restore(actions: readonly RleAction[]): void {
+    this.clearMovement();
     const state = replay(this.maze, actions);
     this.history = state.history;
     const now = this.now();
@@ -87,6 +120,7 @@ export class GameController {
       imprints: [],
       mirrors: [],
       position: this.maze.start,
+      step: null,
       steps: 0,
       attempts: 0,
       feedback: 'ready',
@@ -103,23 +137,32 @@ export class GameController {
       this.listeners.delete(listener);
     };
   };
-  move(direction: Direction): void {
-    const now = this.now();
+  move(direction: Direction, now = this.now()): void {
+    const expansionEnd = this.lastPulse + expansionMs;
     const delay =
-      now < this.recoveredExpansionUntil ||
-      this.snapshot.pulses.some((pulse) => isExpanding(pulse, now))
+      now < expansionEnd
         ? Math.ceil(
             (gameConfig.moveCooldownMs * 100) / gameConfig.sonarMovementPercent
           )
         : gameConfig.moveCooldownMs;
     if (this.snapshot.phase === 'won' || now - this.lastAttempt < delay) return;
-    if (this.allowAction && !this.allowAction({ type: 'move', direction }))
+    if (this.allowAction && !this.allowAction({ type: 'move', direction })) {
+      this.clearMovement();
       return;
+    }
     this.lastAttempt = now;
-    const result = simulateMove(this.maze, this.snapshot.position, direction);
+    const from = this.snapshot.position;
+    const result = simulateMove(this.maze, from, direction);
+    // Finish at the cell centre before another legal step can turn a corner.
+    const durationMs = Math.min(
+      delay,
+      Math.max(gameConfig.moveCooldownMs, expansionEnd - now)
+    );
+    if (result.reachedExit) this.clearMovement();
     this.snapshot = {
       ...this.snapshot,
       position: result.position,
+      step: result.collision ? null : { from, startedAtMs: now, durationMs },
       steps: this.snapshot.steps + (result.collision ? 0 : 1),
       attempts: this.snapshot.attempts + 1,
       feedback: result.reachedExit
@@ -198,6 +241,7 @@ export class GameController {
     return true;
   }
   advance(now: number): void {
+    if (this.heldDirection) this.move(this.heldDirection, now);
     let expired = false;
     let expanding = now < this.recoveredExpansionUntil;
     for (let i = 0; i < this.snapshot.pulses.length; i++) {
@@ -220,6 +264,7 @@ export class GameController {
     this.listeners.forEach((listener) => listener());
   }
   reset(): void {
+    this.clearMovement();
     this.recoveredExpansionUntil = -Infinity;
     this.history = emptyImprintHistory();
     this.lastAttempt = -Infinity;

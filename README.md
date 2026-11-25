@@ -35,6 +35,8 @@ npm run dev:local
 
 Open **http://127.0.0.1:5173/** and select **Enter the maze**. Use arrow keys,
 WASD, or the direction buttons to move the cyan diamond to the amber doorway.
+Tap for one step or hold to walk. Releasing finishes the current step. With
+reduced motion enabled, the marker moves directly to each accepted cell.
 Press **Send echo** (or Space when a control is not focused) to see nearby walls.
 Sonar has a 300 ms cooldown. Ranked replay also enforces per-run limits. Movement uses
 150 ms between steps normally, and 273 ms while any echo expands (55% speed,

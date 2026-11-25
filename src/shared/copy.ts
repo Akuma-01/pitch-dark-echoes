@@ -129,7 +129,7 @@ Echo cost: ${cost} · Time: ${elapsed(time)}`,
   slowed: 'Echo expanding. Moving at 55%.',
   mute: 'Mute sound',
   reduceMotion: 'Reduce motion',
-  touchControls: 'Tap a direction to move one cell.',
+  touchControls: 'Tap to step. Hold to walk.',
   board:
     'Dark maze. Send an echo with Space or the button to reveal walls. Move with arrow keys, WASD, or direction buttons.',
   position: (x: number, y: number) => `Column ${x + 1}, row ${y + 1}.`,

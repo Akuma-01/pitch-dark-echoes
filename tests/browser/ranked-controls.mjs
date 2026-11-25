@@ -52,6 +52,61 @@ export async function checkRankedControls(page) {
         .isVisible()
     );
   }
+  // The start cell always has a north boundary. Each saved N is one checked collision.
+  const { run } = await (await page.request.get('/api/runs/active')).json();
+  const attempts = () =>
+    page.evaluate((id) => {
+      const saved = JSON.parse(localStorage.getItem('pitch-dark:run:' + id));
+      return (saved?.actions ?? []).reduce(
+        (count, action) => count + action.steps,
+        0
+      );
+    }, run.runId);
+  const north = page.getByRole('button', { name: 'Move north' });
+  const bounds = await north.boundingBox();
+  const point = {
+    x: bounds.x + bounds.width / 2,
+    y: bounds.y + bounds.height / 2,
+  };
+  const touch = await page.context().newCDPSession(page);
+  try {
+    for (const end of ['touchCancel', 'slide-off']) {
+      const before = await attempts();
+      await touch.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [point],
+      });
+      await page.waitForFunction(
+        ({ id, before }) => {
+          const state = JSON.parse(
+            localStorage.getItem('pitch-dark:run:' + id)
+          );
+          return (state?.actions[0]?.steps ?? 0) >= before + 2;
+        },
+        { id: run.runId, before }
+      );
+      if (end === 'slide-off')
+        await touch.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [{ x: 1, y: 1 }],
+        });
+      else
+        await touch.send('Input.dispatchTouchEvent', {
+          type: 'touchCancel',
+          touchPoints: [],
+        });
+      const stopped = await attempts();
+      await page.waitForTimeout(350);
+      if (end === 'slide-off')
+        await touch.send('Input.dispatchTouchEvent', {
+          type: 'touchEnd',
+          touchPoints: [],
+        });
+      assert.equal(await attempts(), stopped, end);
+    }
+  } finally {
+    await touch.detach();
+  }
 }
 
 // Run against a fresh dev:local server. Playwright can come from external QA tooling.

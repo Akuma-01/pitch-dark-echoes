@@ -1,5 +1,31 @@
 # Implementation status
 
+## Gameplay upgrade, milestone 2 — Held movement and walking (2026-11-25)
+
+Keyboard and directional buttons share one held-input state. The most
+recent direction takes priority. Releasing it returns control to another
+direction still held. Blocked attempts still consume the normal cooldown
+and count toward ranked replay. Each frame can start at most one step.
+Releasing all controls ends repetition and lets the current step finish.
+Pointer cancellation, sliding off a button, focus loss and backgrounding
+clear the affected input.
+
+Canvas interpolates between the two accepted cells at the existing movement
+cadence. Reduced motion draws the destination directly. Collision checks,
+echo origins and victory use the integer grid. The change applies to both
+rules versions and uses the existing replay format.
+
+**Files.** Client `MovementPad.tsx`, `GameScreen.tsx`, `GameController.ts`,
+`GameCanvas.ts`, `global.css`; shared `copy.ts`; `tests/unit/controller.test.ts`,
+`tests/browser/ranked-controls.mjs`, README and this report.
+
+**Verification pending.** Regression cases cover held steps, turns, blocked
+movement, release, touch cancellation, slide-off, interpolation and reduced
+motion. Test execution, type-check, lint, production build and mobile browser
+checks are deferred to the combined verification pass at the owner's request.
+To feel-check locally, hold a key or direction button in a corridor, turn
+while echoing, then release or slide off the control. Next is wall rendering.
+
 ## Gameplay upgrade, milestone 1 — Three-hit Echo Imprint (2026-11-25)
 
 New daily puzzles count separate pulses that detect each wall. The first two

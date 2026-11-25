@@ -9,8 +9,12 @@ const buttons = [
 ] as const;
 
 export function MovementPad({
+  onHold,
+  onRelease,
   onMove,
 }: {
+  onHold: (pointerId: number, direction: Direction) => void;
+  onRelease: (pointerId: number) => void;
   onMove: (direction: Direction) => void;
 }) {
   return (
@@ -20,7 +24,33 @@ export function MovementPad({
           key={direction}
           className={name}
           aria-label={copy.directions[direction]}
-          onClick={() => onMove(direction)}
+          onPointerDown={(event) => {
+            if (event.button !== 0) return;
+            event.currentTarget.setPointerCapture(event.pointerId);
+            onHold(event.pointerId, direction);
+          }}
+          onPointerMove={(event) => {
+            const button = event.currentTarget;
+            if (!button.hasPointerCapture(event.pointerId)) return;
+            // Touch capture keeps dispatching here after the finger slides off.
+            const bounds = button.getBoundingClientRect();
+            if (
+              event.clientX < bounds.left ||
+              event.clientX >= bounds.right ||
+              event.clientY < bounds.top ||
+              event.clientY >= bounds.bottom
+            )
+              onRelease(event.pointerId);
+          }}
+          onPointerUp={(event) => onRelease(event.pointerId)}
+          onPointerLeave={(event) => onRelease(event.pointerId)}
+          onPointerCancel={(event) => onRelease(event.pointerId)}
+          onLostPointerCapture={(event) => onRelease(event.pointerId)}
+          onContextMenu={(event) => event.preventDefault()}
+          onClick={(event) => {
+            // Keyboard and assistive activation can dispatch a click without a pointer.
+            if (event.detail === 0) onMove(direction);
+          }}
         >
           <svg
             viewBox="0 0 24 24"

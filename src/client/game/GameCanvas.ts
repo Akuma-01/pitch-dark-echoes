@@ -7,6 +7,15 @@ import { expansionMs, isExpanding } from './sonarVisibility';
 
 import { SonarVisuals } from './SonarVisuals';
 
+export function stepProgress(
+  step: GameSnapshot['step'],
+  now: number,
+  reducedMotion: boolean
+) {
+  if (!step || reducedMotion) return 1;
+  return Math.max(0, Math.min(1, (now - step.startedAtMs) / step.durationMs));
+}
+
 export class GameCanvas {
   private readonly context: CanvasRenderingContext2D | null;
   readonly visuals: SonarVisuals;
@@ -51,11 +60,11 @@ export class GameCanvas {
   dispose(): void {
     this.visuals.clear();
   }
-  draw(snapshot: GameSnapshot, now: number, reducedMotion: boolean): void {
+  draw(snapshot: GameSnapshot, now: number, reducedMotion: boolean): boolean {
     const context = this.context;
     const size = this.size;
     const maze = this.maze;
-    if (!context || !size) return;
+    if (!context || !size) return false;
     context.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
     this.visuals.update(snapshot.pulses, now, reducedMotion);
     const margin = size * 0.045;
@@ -186,8 +195,11 @@ export class GameCanvas {
     context.lineTo(exitX + cell * 0.18, exitY - cell * 0.22);
     context.lineTo(exitX + cell * 0.18, exitY + cell * 0.22);
     context.stroke();
-    const x = margin + (snapshot.position.x + 0.5) * cell;
-    const y = margin + (snapshot.position.y + 0.5) * cell;
+    const { step, position } = snapshot;
+    const from = step?.from ?? position;
+    const progress = stepProgress(step, now, reducedMotion);
+    const x = margin + (from.x + (position.x - from.x) * progress + 0.5) * cell;
+    const y = margin + (from.y + (position.y - from.y) * progress + 0.5) * cell;
     const radius = cell * 0.15;
     context.fillStyle = this.phosphor;
     context.beginPath();
@@ -197,5 +209,6 @@ export class GameCanvas {
     context.lineTo(x - radius, y);
     context.closePath();
     context.fill();
+    return progress < 1;
   }
 }

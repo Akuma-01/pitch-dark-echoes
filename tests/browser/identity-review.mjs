@@ -4,6 +4,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { createServer } from 'vite';
 import { checkUnlockedChamber } from './unlocked-chamber.mjs';
 import { checkCheckpointRecovery } from './checkpoint-recovery.mjs';
+import { checkCorridorWalls } from './corridor-walls.mjs';
 const { chromium } = await import(
   process.env.PLAYWRIGHT_MODULE ?? 'playwright'
 );
@@ -101,6 +102,7 @@ try {
   await page.unroute('**/api/bootstrap');
   await page.getByRole('button', { name: 'Try again' }).click();
   await page.getByRole('progressbar').waitFor();
+  await checkCorridorWalls(page);
   await capture('entry');
   await page.getByRole('button', { name: 'Enter the maze' }).focus();
   await page.keyboard.press('Enter');

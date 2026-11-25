@@ -6,6 +6,7 @@ import type { GameSnapshot } from './GameController';
 import { expansionMs, isExpanding } from './sonarVisibility';
 
 import { SonarVisuals } from './SonarVisuals';
+import { drawCorridorWalls, wallFadeColors } from './corridorWalls';
 
 export function stepProgress(
   step: GameSnapshot['step'],
@@ -24,7 +25,8 @@ export class GameCanvas {
   private panel = '';
   private phosphor = '';
   private amber = '';
-  private imprint = '';
+  private temporaryWallColors: string[] = [];
+  private permanentWallColors: string[] = [];
   private mirror = '';
   private previousImprints: GameSnapshot['imprints'] | undefined;
   private readonly imprintTimes: Float64Array;
@@ -52,7 +54,8 @@ export class GameCanvas {
     this.panel = color('panel');
     this.phosphor = color('phosphor');
     this.amber = color('amber');
-    this.imprint = color('imprint');
+    this.temporaryWallColors = wallFadeColors(this.panel, this.phosphor);
+    this.permanentWallColors = wallFadeColors(color('imprint'), this.phosphor);
     this.mirror = color('mirror');
     this.ringOpacity = Number(color('echo-ring-opacity'));
     this.ringWidth = Number(color('echo-ring-width'));
@@ -82,34 +85,19 @@ export class GameCanvas {
       }
     }
     context.globalAlpha = 1;
-    context.strokeStyle = this.imprint;
-    context.lineWidth = 1;
-    for (let i = 0; i < this.imprintTimes.length; i++) {
-      if (now < this.imprintTimes[i]!) continue;
-      const wall = this.visuals.walls[i]!;
-      const x = margin + wall.x * cell,
-        y = margin + wall.y * cell;
-      context.beginPath();
-      context.moveTo(x, y);
-      context.lineTo(x + wall.dx * cell, y + wall.dy * cell);
-      context.stroke();
-    }
+    drawCorridorWalls(
+      context,
+      this.visuals,
+      this.imprintTimes,
+      now,
+      margin,
+      cell,
+      this.panel,
+      this.temporaryWallColors,
+      this.permanentWallColors
+    );
     context.strokeStyle = this.phosphor;
-    context.lineWidth = 2;
     context.lineCap = 'round';
-    for (let i = 0; i < this.visuals.visibleCount; i++) {
-      const index = this.visuals.drawOrder[i]!;
-      const strength = this.visuals.strengths[index]!;
-      const wall = this.visuals.walls[index]!;
-      context.globalAlpha = strength;
-      context.beginPath();
-      const x = margin + wall.x * cell;
-      const y = margin + wall.y * cell;
-      context.moveTo(x, y);
-      context.lineTo(x + wall.dx * cell, y + wall.dy * cell);
-      context.stroke();
-    }
-    context.globalAlpha = 1;
     if (!reducedMotion) {
       context.save();
       context.beginPath();

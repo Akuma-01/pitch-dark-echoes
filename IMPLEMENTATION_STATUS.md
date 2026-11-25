@@ -1,5 +1,26 @@
 # Implementation status
 
+## Gameplay upgrade, milestone 3 — Corridor walls (2026-11-25)
+
+Revealed walls now have two illuminated rims around a dark centre on their
+collision edge. Rounded ends join at corners and branches. The renderer
+paints the centre across all visible segments in a single path. Fresh echoes
+use wider cyan rims that fade to the board colour or the narrower teal imprint.
+Each wall uses its existing arrival time, fade strength and permanent history.
+The change is local to the game board. The Community Map retains its count
+and ownership encoding.
+
+**Files.** Client `game/GameCanvas.ts` and `game/corridorWalls.ts`,
+`docs/IDENTITY.md`, `tests/browser/corridor-walls.mjs`,
+`tests/browser/identity-review.mjs` and this report.
+
+**Verification pending.** The local Chromium review now includes pixel checks
+for both rims, a T-junction, hidden geometry, expiry and a surviving imprint.
+The browser, unit, type-check, lint and build runs are queued for the combined
+verification pass. For a manual check, send echoes near a corridor bend and
+watch the temporary and permanent rims after the reveal fades. Next is the
+corner mirror panel and its reflection cue.
+
 ## Gameplay upgrade, milestone 2 — Held movement and walking (2026-11-25)
 
 Keyboard and directional buttons share one held-input state. The most

@@ -96,9 +96,12 @@ and live Reddit checks.
 
 ## Phase 3 — remembered walls and mirrors
 
-A permanent imprint is a 1 px `imprint` line underneath the brighter 2 px
-`phosphor` temporary reveal. The thin line remains after the temporary light
-expires; width and persistence distinguish it without relying on colour.
+Visible walls have two rims around a dark centre on the exact grid edge.
+Their rounded ends meet at corridor bends and branches. A permanent wall is
+normally 3–5 CSS pixels across, capped at a quarter cell on very small boards.
+A fresh echo widens the rims by increasing the outer width up to 25% and
+lights them in `phosphor`. As it fades, remembered walls settle to narrower
+`imprint` rims. Walls the player's echoes have yet to reach stay dark.
 A mirror uses the `mirror` token, a diagonal slash with three hatch marks, and
 short arrowheads along the reached reflected path. Tiles appear only when a
 pulse reaches them and remain as learned landmarks until restart. Arrowheads

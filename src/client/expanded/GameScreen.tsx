@@ -338,7 +338,11 @@ export function GameScreen({
                   {snapshot.expanding ? (
                     copy.slowed
                   ) : snapshot.pulseCount === 1 && !snapshot.pulses.length ? (
-                    copy.echoHint
+                    controller.maze.rulesVersion === 2 ? (
+                      copy.thirdEchoHint
+                    ) : (
+                      copy.echoHint
+                    )
                   ) : snapshot.mirrors.length ? (
                     copy.mirrorHelp
                   ) : (

@@ -151,7 +151,12 @@ export class GameController {
         this.computer?.trace(origin) ??
         traceSonar(this.maze, origin, gameConfig.sonarRangeCells),
     };
-    const imprint = applyImprintPulse(this.history, pulse.number, pulse.result);
+    const imprint = applyImprintPulse(
+      this.history,
+      pulse.number,
+      pulse.result,
+      this.maze.rulesVersion
+    );
     this.history = imprint.history;
     const mirrors = [...this.snapshot.mirrors];
     const revealMirror = (position: CellPosition, step: number) => {

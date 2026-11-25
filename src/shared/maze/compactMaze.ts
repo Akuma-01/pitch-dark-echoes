@@ -26,7 +26,13 @@ const opposite: Readonly<Record<Direction, Direction>> = {
 };
 type Metadata = Pick<
   MazeDefinition,
-  'challengeId' | 'generatorVersion' | 'width' | 'height' | 'start' | 'exit'
+  | 'challengeId'
+  | 'generatorVersion'
+  | 'rulesVersion'
+  | 'width'
+  | 'height'
+  | 'start'
+  | 'exit'
 >;
 export type CompactMaze = Readonly<Metadata & { cells: Uint8Array }>;
 export type Maze = MazeDefinition | CompactMaze;
@@ -55,6 +61,9 @@ function metadata(maze: Maze): Metadata {
   return {
     challengeId: maze.challengeId,
     generatorVersion: maze.generatorVersion,
+    ...(maze.rulesVersion === undefined
+      ? {}
+      : { rulesVersion: maze.rulesVersion }),
     width: maze.width,
     height: maze.height,
     start: { ...maze.start },
@@ -85,6 +94,12 @@ export function mirrorAt(
       : undefined;
 }
 export function validateCompactMaze(maze: CompactMaze): void {
+  if (
+    maze.rulesVersion !== undefined &&
+    maze.rulesVersion !== 1 &&
+    maze.rulesVersion !== 2
+  )
+    throw new Error('Unsupported maze rules version.');
   const size = maze.width * maze.height;
   if (
     !Number.isSafeInteger(maze.width) ||

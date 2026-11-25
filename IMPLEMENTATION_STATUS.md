@@ -1,5 +1,43 @@
 # Implementation status
 
+## Gameplay upgrade, milestone 1 — Three-hit Echo Imprint (2026-11-25)
+
+New daily puzzles count separate pulses that detect each wall. The first two
+detections can come from anywhere the signal reaches. A third or later hit
+inside that pulse's imprint radius makes the wall permanent at its arrival
+time. Duplicate paths in one pulse count once. A distant third hit still
+counts toward the next nearby detection. The in-game hint describes the rule.
+
+The server stamps rules version 2 into the immutable daily maze. Live play,
+checkpoint recovery and ranked replay all use the version stored with the
+run. Published puzzles without a version, including the original Chamber,
+keep the two-hit rule. The seed, generator, scoring formula and daily Redis
+keys are unchanged. New publication hashes cover the rules version so an old
+server cannot verify a new run using two-hit rules. An intentional rollback
+to that old server would need to wait for new-rule runs to finish and the
+daily puzzle to turn over, or retain support for both rules.
+
+**Files changed.** Shared `types/maze.ts`, `maze/compactMaze.ts`,
+`config/gameConfig.ts`, `imprint/echoImprint.ts`, `runs/replay.ts` and
+`copy.ts`; server `challenge/generateChallenge.ts`; client
+`game/GameController.ts` and `expanded/GameScreen.tsx`; unit tests
+`imprint.test.ts`, `outputAccuracy.test.ts`, `dailyChallenge.test.ts`,
+`challengeRepository.test.ts` and `runService.test.ts`; README and this report.
+
+**Verification.** On Node 24.18.0, `npm run test:unit` passed all 149 tests,
+and `npm run test:types`, `npm run lint` and `npm run build` passed.
+The independent replay checks cover both rules across 60 daily mazes.
+Local Chromium sampled the same starting wall after each echo at 320×568,
+360×640 (reduced motion) and 390×844. The wall appeared each time, faded back
+to its original pixels after hits one and two, and stayed visible after hit
+three. The directional controls fit the viewport in all three checks.
+
+**Manual check.** Run `npm run dev:local`, enter a fresh daily attempt and
+send three echoes from the start. Wait three seconds after each echo and
+watch a wall beside the player. Real Reddit mobile verification is pending.
+The next milestone is held movement and interpolation. The imprint approval
+gate applies before continuing.
+
 ## Ranked start on Devvit (2026-11-24)
 
 The owner reported an empty HTTP 503 from the installed v0.0.2 playtest.

@@ -27,6 +27,8 @@ export const gameConfig = {
   },
   moveCooldownMs: 150,
   sonarRangeCells: 6,
+  dailyRulesVersion: 2,
+  imprintDetections: { 1: 2, 2: 3 },
   imprintMaxRadiusCells: 6,
   imprintRadiiCells: [0, 2, 3, 4, 5, 6],
   reflectionFrequencyHz: 880,

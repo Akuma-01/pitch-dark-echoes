@@ -10,7 +10,10 @@ and run on both the client and the server.
 ## Current milestone
 
 Each UTC day has one mirrored maze and one ranked attempt per player. Send
-sonar to trace the corridors, then echo again to remember nearby walls. A
+sonar to trace the corridors. In new daily puzzles, detect the same wall on
+three separate echoes to remember it. The first two can reach it from any
+distance the signal travels. The third or a later echo must hit it within
+the current imprint radius. Previously published puzzles keep their two-hit rule. A
 verified escape adds your imprints and walked cells to the installation's
 Community Map. Practice opens after your ranked attempt ends.
 

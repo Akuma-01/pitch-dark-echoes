@@ -121,7 +121,8 @@ it('replays complete and partial routes exactly, including repeated collisions a
       const steps = completed ? route.length : Math.floor(route.length / 2);
       let { x, y } = maze.start;
       const walked = new Set([`C:${x}:${y}`]);
-      const detected = new Set<string>(),
+      const detected = new Map<string, number>(),
+        legacyImprints = new Set<string>(),
         imprinted = new Set<string>();
       const actions: Action[] = [];
       let collisions = 0,
@@ -136,8 +137,10 @@ it('replays complete and partial routes exactly, including repeated collisions a
             radii[Math.min(sonarPulses, radii.length) - 1]!
           );
           for (const [wall, distance] of wallDistances(maze, x, y)) {
-            if (detected.has(wall) && distance <= radius) imprinted.add(wall);
-            detected.add(wall);
+            const count = (detected.get(wall) ?? 0) + 1;
+            detected.set(wall, count);
+            if (distance <= radius && count >= 2) legacyImprints.add(wall);
+            if (distance <= radius && count >= 3) imprinted.add(wall);
           }
         }
         const blocked = walls(maze, x, y).findIndex(Boolean);
@@ -159,6 +162,10 @@ it('replays complete and partial routes exactly, including repeated collisions a
       const context = `${date}, ${steps} steps`;
       const log = compress(actions);
       expect(expand(log), context).toEqual(actions);
+      expect(
+        replay({ ...packed, rulesVersion: 1 }, log).imprintedWallIds,
+        context
+      ).toEqual([...legacyImprints].sort());
       expect(replay(packed, log), context).toMatchObject({
         position: { x, y },
         steps,

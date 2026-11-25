@@ -1,8 +1,47 @@
 import { describe, expect, it } from 'vitest';
 import { fixture, winning } from '../helpers/runFixture';
 import { gameConfig } from '../../src/shared/config/gameConfig';
+import { layoutHash } from '../../src/server/challenge/generateChallenge';
 
 describe('run issuance, checkpointing and verification', () => {
+  it.each([1, 2] as const)(
+    'verifies a saved rules v%i run with its original imprint threshold',
+    async (version) => {
+      const f = fixture();
+      if (version === 2) {
+        f.challenge.maze = { ...f.challenge.maze, rulesVersion: 2 };
+        f.challenge.challenge.layoutHash = layoutHash({
+          ...f.maze,
+          rulesVersion: 2,
+        });
+      }
+      const run = await f.service.start('a', 'ranked', 'first');
+      const echoes = [{ type: 'sonar' }, { type: 'sonar' }] as const;
+      f.advance(10000);
+      await f.service.sync('a', {
+        runId: run.runId,
+        sequence: 1,
+        batchId: 'echoes',
+        actions: [...echoes],
+      });
+      // Simulate the daily provider changing while the persisted run is in progress.
+      f.challenge.maze = {
+        ...f.challenge.maze,
+        rulesVersion: version === 1 ? 2 : 1,
+      };
+      const resumed = (await f.service.active('a')).run!;
+      expect(resumed.challenge.maze.rulesVersion ?? 1).toBe(version);
+      const end = await f.service.submit('a', resumed.runId, [
+        ...echoes,
+        ...winning.slice(1),
+      ]);
+      expect(end.status).toBe('verified');
+      expect(end.result?.effectiveEchoCost).toBe(2);
+      expect(end.result?.imprintedWallIds.includes('H:2:0')).toBe(
+        version === 1
+      );
+    }
+  );
   it('recovers checkpoint commit acknowledgement loss without appending twice', async () => {
     const f = fixture(),
       run = await f.service.start('a', 'ranked', 's');

@@ -53,7 +53,12 @@ export function replay(maze: Maze, log: unknown) {
       lastPulse = time;
       pulses++;
       const result = traceSonar(maze, position, gameConfig.sonarRangeCells);
-      history = applyImprintPulse(history, pulses, result).history;
+      history = applyImprintPulse(
+        history,
+        pulses,
+        result,
+        maze.rulesVersion
+      ).history;
       for (const cell of [
         position,
         ...result.reflectedSegments.map((s) => s.cell),

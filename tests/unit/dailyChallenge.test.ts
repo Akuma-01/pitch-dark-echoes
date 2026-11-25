@@ -24,9 +24,15 @@ import { traceSonar } from '../../src/shared/sonar/traceSonar';
 const secret = 'test-only-daily-fixture';
 describe('daily generation', () => {
   it('pins the version-1 seed and layout contract', () => {
+    const current = generateChallenge('2026-11-18', secret);
+    const legacyHash = layoutHash({
+      ...decodeMaze(current.maze),
+      rulesVersion: 1,
+    });
+    expect(current.challenge.layoutHash).not.toBe(legacyHash);
     expect({
       seed: deriveSeed(secret, '2026-11-18', 1, 0),
-      hash: generateChallenge('2026-11-18', secret).challenge.layoutHash,
+      hash: legacyHash,
     }).toMatchInlineSnapshot(`
       {
         "hash": "4a02098aad4acbb5551661389201e688913cd78f18c7c324c07764e07e44735e",
@@ -114,6 +120,9 @@ describe('daily generation', () => {
   });
   it('rejects malformed packed payloads instead of silently truncating bytes', () => {
     const record = generateChallenge('2026-11-18', secret);
+    const unknownRules = JSON.parse(JSON.stringify(record.maze));
+    unknownRules.rulesVersion = 99;
+    expect(() => decodeMaze(unknownRules)).toThrow('rules version');
     expect(() =>
       decodeMaze({ ...record.maze, cells: [...record.maze.cells, 0] })
     ).toThrow();
@@ -158,7 +167,9 @@ describe('daily generation', () => {
       } catch {
         continue;
       }
-      expect(layoutHash(maze)).toBe(result.challenge.layoutHash);
+      expect(layoutHash({ ...maze, rulesVersion: 2 })).toBe(
+        result.challenge.layoutHash
+      );
       found = true;
       break;
     }

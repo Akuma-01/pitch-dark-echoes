@@ -24,7 +24,6 @@
     "@devvit/start": "0.15.3",
     "@devvit/web": "0.15.3",
     "@hono/node-server": "2.1.6",
-    "@openai/codex": "^0.171.0",
     "devvit": "0.15.3",
     "hono": "4.13.17",
     "react": "19.3.1",
@@ -32,6 +31,7 @@
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@openai/codex": "^0.172.0",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "^24.13.3",
     "@types/react": "19.3.0",

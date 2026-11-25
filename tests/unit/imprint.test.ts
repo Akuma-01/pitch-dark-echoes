@@ -24,6 +24,55 @@ const result = (...hits: [string, number][]): SonarResult => ({
 });
 
 describe('Echo Imprint history', () => {
+  it('counts distinct detections at any range and checks radius on the third or a later hit', () => {
+    let history = emptyImprintHistory();
+    const pulse = (...hits: [string, number][]) => {
+      const next = applyImprintPulse(
+        history,
+        history.pulseNumber + 1,
+        result(...hits),
+        2
+      );
+      history = next.history;
+      return next.newlyImprinted.map((hit) => hit.wallId);
+    };
+    const a = 'H:0:0',
+      b = 'H:1:0',
+      c = 'H:2:0';
+    expect(pulse([a, 5], [a, 4], [b, 6], [c, 0])).toEqual([]);
+    expect(pulse([a, 5], [b, 6])).toEqual([]);
+    expect(pulse([a, 3], [b, 5], [c, 0])).toEqual([a]);
+    expect(history.walls.get(b)).toEqual({ detections: 3, imprinted: false });
+    expect(history.walls.get(c)).toEqual({ detections: 2, imprinted: false });
+    expect(pulse([b, 4])).toEqual([b]);
+    expect(pulse([a, 0])).toEqual([]);
+    expect(history.walls.get(a)?.imprinted).toBe(true);
+  });
+  it('restores two temporary detections and schedules the third imprint at wall arrival', () => {
+    const maze = toCompactMaze({ ...createMirrorMaze(), rulesVersion: 2 });
+    let now = 0;
+    const game = new GameController(maze, () => now);
+    const sonar = { type: 'sonar' } as const;
+    game.sendEcho();
+    now = 300;
+    game.sendEcho();
+    expect(game.getSnapshot().imprints).toEqual([]);
+    const resumed = new GameController(maze, () => now);
+    resumed.restore([sonar, sonar]);
+    expect(resumed.getSnapshot().imprints).toEqual([]);
+    now = 600;
+    expect(game.sendEcho()).toBe(true);
+    expect(resumed.sendEcho()).toBe(true);
+    expect(resumed.getSnapshot().imprints).toEqual(game.getSnapshot().imprints);
+    expect(game.getSnapshot().imprints).toContainEqual({
+      wallId: 'H:2:0',
+      arrivedAtMs: 840,
+    });
+    now = 10000;
+    game.advance(now);
+    expect(game.getSnapshot().pulses).toEqual([]);
+    expect(game.getSnapshot().imprints.length).toBeGreaterThan(0);
+  });
   it('uses configurable pulse radii and caps later pulses', () => {
     expect([1, 2, 3, 4, 5, 6, 7, 100].map(imprintRadius)).toEqual([
       0, 2, 3, 4, 5, 6, 6, 6,

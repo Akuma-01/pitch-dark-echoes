@@ -31,6 +31,10 @@ export function layoutHash(maze: CompactMaze): string {
         maze.exit.x,
         maze.exit.y,
         Array.from(maze.cells),
+        // Preserve the deployed v1 digest. A v1 server must reject newer rules on rollback.
+        ...(maze.rulesVersion === undefined || maze.rulesVersion === 1
+          ? []
+          : [maze.rulesVersion]),
       ])
     )
     .digest('hex');
@@ -65,7 +69,10 @@ export function generateChallenge(
   ) {
     let maze: CompactMaze;
     try {
-      maze = generateMazeV1(deriveSeed(secret, date, version, retry), id);
+      maze = {
+        ...generateMazeV1(deriveSeed(secret, date, version, retry), id),
+        rulesVersion: gameConfig.dailyRulesVersion,
+      };
     } catch {
       continue;
     }

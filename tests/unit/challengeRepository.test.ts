@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { layoutHash } from '../../src/server/challenge/generateChallenge';
+import { decodeMaze } from '../../src/shared/challenge/dailyChallenge';
 import {
   getDailyChallenge,
   type ChallengeStore,
@@ -21,6 +23,35 @@ function memoryStore() {
 const now = new Date('2026-11-18T12:00:00Z');
 const secret = async () => 'test-only-publication-key';
 describe('immutable daily publication', () => {
+  it('keeps a pre-upgrade daily record intact and publishes the next day with rules v2', async () => {
+    const { store, records } = memoryStore();
+    const day = await getDailyChallenge(store, secret, now);
+    const { rulesVersion, ...legacyMaze } = day.maze;
+    expect(rulesVersion).toBe(2);
+    const legacy = {
+      challenge: {
+        ...day.challenge,
+        layoutHash: layoutHash(decodeMaze(legacyMaze)),
+      },
+      maze: legacyMaze,
+    };
+    const key = [...records.keys()][0]!;
+    records.set(key, JSON.stringify({ ...day, maze: legacyMaze }));
+    await expect(getDailyChallenge(store, secret, now)).rejects.toThrow(
+      'integrity'
+    );
+    const original = JSON.stringify(legacy);
+    records.set(key, original);
+    expect(await getDailyChallenge(store, secret, now)).toEqual(legacy);
+    expect(records.get(key)).toBe(original);
+    const next = await getDailyChallenge(
+      store,
+      secret,
+      new Date('2026-11-19T00:00:00Z')
+    );
+    expect(next.maze.rulesVersion).toBe(2);
+    expect(records.size).toBe(2);
+  });
   it('is identical across independent installation stores', async () => {
     expect(await getDailyChallenge(memoryStore().store, secret, now)).toEqual(
       await getDailyChallenge(memoryStore().store, secret, now)

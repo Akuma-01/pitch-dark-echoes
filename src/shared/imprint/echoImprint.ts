@@ -1,5 +1,6 @@
 import { gameConfig } from '../config/gameConfig';
 import type { SonarResult, WallArrival } from '../sonar/traceSonar';
+import type { RulesVersion } from '../types/maze';
 
 export type WallHistory = Readonly<{ detections: number; imprinted: boolean }>;
 export type ImprintHistory = Readonly<{
@@ -21,7 +22,8 @@ export function imprintRadius(pulseNumber: number): number {
 export function applyImprintPulse(
   history: ImprintHistory,
   pulseNumber: number,
-  result: SonarResult
+  result: SonarResult,
+  rulesVersion: RulesVersion = 1
 ): {
   history: ImprintHistory;
   newlyImprinted: readonly WallArrival[];
@@ -39,10 +41,13 @@ export function applyImprintPulse(
   const newlyImprinted: WallArrival[] = [];
   for (const [id, hit] of nearest) {
     const previous = walls.get(id);
-    const eligible = Boolean(previous && hit.distanceUnits <= radius);
-    if (eligible && !previous!.imprinted) newlyImprinted.push(hit);
+    const detections = (previous?.detections ?? 0) + 1;
+    const eligible =
+      detections >= gameConfig.imprintDetections[rulesVersion] &&
+      hit.distanceUnits <= radius;
+    if (eligible && !previous?.imprinted) newlyImprinted.push(hit);
     walls.set(id, {
-      detections: (previous?.detections ?? 0) + 1,
+      detections,
       imprinted: Boolean(previous?.imprinted || eligible),
     });
   }

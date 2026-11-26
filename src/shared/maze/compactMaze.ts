@@ -97,7 +97,8 @@ export function validateCompactMaze(maze: CompactMaze): void {
   if (
     maze.rulesVersion !== undefined &&
     maze.rulesVersion !== 1 &&
-    maze.rulesVersion !== 2
+    maze.rulesVersion !== 2 &&
+    maze.rulesVersion !== 3
   )
     throw new Error('Unsupported maze rules version.');
   const size = maze.width * maze.height;

@@ -171,7 +171,7 @@ describe('daily generation', () => {
       } catch {
         continue;
       }
-      expect(layoutHash({ ...maze, rulesVersion: 2 })).toBe(
+      expect(layoutHash({ ...maze, rulesVersion: 3 })).toBe(
         result.challenge.layoutHash
       );
       found = true;

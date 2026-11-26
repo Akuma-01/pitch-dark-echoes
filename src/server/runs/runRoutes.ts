@@ -8,7 +8,8 @@ import { RunError, type RunService, type RunStartStage } from './runService';
 import type { SyncRequest } from '../../shared/runs/types';
 export function createRunRoutes(
   service: () => RunService,
-  identity: () => string | undefined
+  identity: () => string | undefined,
+  now: () => number = Date.now
 ) {
   const app = new Hono<{
     Variables: { startStage?: 'request' | RunStartStage };
@@ -22,6 +23,7 @@ export function createRunRoutes(
     if (!identity())
       return c.json({ error: 'Sign in to play a ranked run.' }, 401);
     await next();
+    c.header('X-Run-Time', String(now()));
   });
   app.onError((error, c) => {
     if (error instanceof RunError)
@@ -58,7 +60,13 @@ export function createRunRoutes(
     );
   });
   app.get('/active', async (c) => c.json(await service().active(identity()!)));
-  for (const operation of ['start', 'sync', 'submit', 'abandon'] as const)
+  for (const operation of [
+    'start',
+    'sync',
+    'submit',
+    'timeout',
+    'abandon',
+  ] as const)
     app.post('/' + operation, async (c) => {
       const reader = c.req.raw.body?.getReader();
       let bytes = 0;
@@ -97,7 +105,7 @@ export function createRunRoutes(
           ? ['mode', 'requestId']
           : operation === 'sync'
             ? ['runId', 'sequence', 'batchId', 'actions']
-            : operation === 'submit'
+            : operation === 'submit' || operation === 'timeout'
               ? ['runId', 'actions']
               : ['runId'];
       if (Object.keys(body).some((k) => !allowed.includes(k)))
@@ -135,6 +143,10 @@ export function createRunRoutes(
           throw e;
         }
       }
+      if (operation === 'timeout')
+        return c.json(
+          await s.timeout(user, body.runId as string, body.actions)
+        );
       if (operation === 'submit')
         return c.json(await s.submit(user, body.runId as string, body.actions));
       return c.json(await s.abandon(user, body.runId as string));

@@ -3,6 +3,7 @@ export const gameConfig = {
   chamberV1: { seed: 43581, width: 14, height: 14, mirrorCount: 10 },
   run: {
     requestTimeoutMs: 10000,
+    challengeDurationMs: 5 * 60 * 1000,
     maxDurationMs: 2 * 60 * 60 * 1000,
     maxActions: 20000,
     maxEntries: 2000,
@@ -27,8 +28,8 @@ export const gameConfig = {
   },
   moveCooldownMs: 150,
   sonarRangeCells: 6,
-  dailyRulesVersion: 2,
-  imprintDetections: { 1: 2, 2: 3 },
+  dailyRulesVersion: 3,
+  imprintDetections: { 1: 2, 2: 3, 3: 3 },
   imprintMaxRadiusCells: 6,
   imprintRadiiCells: [0, 2, 3, 4, 5, 6],
   reflectionFrequencyHz: 880,

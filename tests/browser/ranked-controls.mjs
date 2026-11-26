@@ -13,12 +13,25 @@ export async function checkRankedControls(page) {
   });
   for (const viewport of [
     { width: 320, height: 568 },
+    { width: 360, height: 640 },
     { width: 375, height: 667 },
+    { width: 390, height: 844 },
     { width: 430, height: 932 },
+    { width: 568, height: 320 },
     { width: 667, height: 375 },
     { width: 1280, height: 800 },
   ]) {
     await page.setViewportSize(viewport);
+    await page.waitForFunction(() => {
+      const slot = document.querySelector('.board-area');
+      const board = document.querySelector('canvas.board');
+      return (
+        slot &&
+        board &&
+        board.getBoundingClientRect().width ===
+          Math.min(slot.clientWidth, slot.clientHeight)
+      );
+    });
     const board = await page.locator('canvas.board').boundingBox();
     const pad = await page.locator('.dpad').boundingBox();
     assert.ok(board && pad);
@@ -28,6 +41,25 @@ export async function checkRankedControls(page) {
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth
       )
+    );
+    const essentials = page.locator(
+      '.game-header, .legend, .game-counters, .board, .feedback, .echo-button, .sonar-controls > button, .dpad button'
+    );
+    assert.ok(
+      await essentials.evaluateAll((elements) =>
+        elements.every((element) => {
+          const r = element.getBoundingClientRect();
+          return (
+            r.width > 0 &&
+            r.height > 0 &&
+            r.y >= 0 &&
+            r.x >= 0 &&
+            r.bottom <= innerHeight &&
+            r.right <= innerWidth
+          );
+        })
+      ),
+      JSON.stringify(viewport)
     );
     if (viewport.width === 320) assert.ok(board.width >= 250);
     const north = await page
@@ -47,10 +79,9 @@ export async function checkRankedControls(page) {
     assert.equal(abandonRequests, 0);
     assert.ok(await end.evaluate((el) => el === document.activeElement));
     assert.ok(
-      await page
-        .getByText('Send an echo to see the walls.', { exact: false })
-        .isVisible()
+      await page.locator('.feedback [data-feedback="ready"]').isVisible()
     );
+    assert.equal(await page.getByRole('timer').innerText(), '05:00');
   }
   // The start cell always has a north boundary. Each saved N is one checked collision.
   const { run } = await (await page.request.get('/api/runs/active')).json();
@@ -68,6 +99,8 @@ export async function checkRankedControls(page) {
     x: bounds.x + bounds.width / 2,
     y: bounds.y + bounds.height / 2,
   };
+  const echo = page.getByRole('button', { name: 'Send echo', exact: true });
+  const echoBeforeMovement = await echo.boundingBox();
   const touch = await page.context().newCDPSession(page);
   try {
     for (const end of ['touchCancel', 'slide-off']) {
@@ -103,6 +136,12 @@ export async function checkRankedControls(page) {
           touchPoints: [],
         });
       assert.equal(await attempts(), stopped, end);
+      assert.deepEqual(
+        await echo.boundingBox(),
+        echoBeforeMovement,
+        'status changes must keep the echo control under the thumb'
+      );
+      assert.deepEqual(await north.boundingBox(), bounds);
     }
   } finally {
     await touch.detach();

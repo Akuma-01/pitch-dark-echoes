@@ -16,6 +16,10 @@ import { GameScreen } from './GameScreen';
 import { SignalMark } from '../components/SignalMark';
 import { RunRequestError, RunSession, runRequest } from '../game/RunSession';
 
+import { RunClock } from '../game/RunClock';
+import { validateActions } from '../../shared/runs/actions';
+import { gameConfig } from '../../shared/config/gameConfig';
+
 export function DailyGame() {
   const [day, setDay] = useState<string>();
   const preferences = usePreferences();
@@ -43,13 +47,24 @@ export function DailyGame() {
   const [startId, setStartId] = useState(() => crypto.randomUUID());
   useEffect(() => {
     let active = true;
-    void runRequest<ActiveResponse>('active')
-      .then((data) => {
+    const clock = new RunClock();
+    void runRequest<ActiveResponse>('active', undefined, clock)
+      .then(async (data) => {
         if (!active) return;
-        setRun(data.run);
+        const saved =
+          data.run?.status === 'active' ||
+          (data.run?.status === 'expired' &&
+            data.run.firstActionAtMs !== undefined)
+            ? new RunSession(data.run, finishSession, setError, clock)
+            : undefined;
+        const restored =
+          saved?.run.status === 'expired'
+            ? await saved.restoreTimeout().catch(() => saved.run)
+            : data.run;
+        if (!active) return;
+        setRun(restored);
         setAvailable(data.rankedAvailable);
-        if (data.run?.status === 'active')
-          setSession(new RunSession(data.run, finishSession, setError));
+        if (saved?.run.status === 'active') setSession(saved);
         setReady(true);
         setError('');
       })
@@ -65,18 +80,37 @@ export function DailyGame() {
       active = false;
     };
   }, [attempt]);
+  useEffect(() => {
+    if (!run || run.status === 'active' || !session) return;
+    let current = true;
+    // A run begun before UTC midnight can end on the following challenge day.
+    void runRequest<ActiveResponse>('active')
+      .then((data) => {
+        if (current && data.run?.runId === run.runId)
+          setAvailable(data.rankedAvailable);
+      })
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [run, session]);
   useEffect(() => () => session?.dispose(), [session]);
   async function start(mode: RunMode) {
     if (starting) return;
     setStarting(true);
     try {
-      const next = await runRequest<PublicRun>('start', {
-        mode,
-        requestId: startId,
-      });
+      const clock = new RunClock();
+      const next = await runRequest<PublicRun>(
+        'start',
+        {
+          mode,
+          requestId: startId,
+        },
+        clock
+      );
       pendingMapReveal.current = false;
       setRun(next);
-      setSession(new RunSession(next, finishSession, setError));
+      setSession(new RunSession(next, finishSession, setError, clock));
       setAvailable(false);
       setError('');
       setStartId(crypto.randomUUID());
@@ -121,6 +155,9 @@ export function DailyGame() {
         }}
       />
     );
+  const timedOut =
+    run?.status === 'expired' && run.firstActionAtMs !== undefined;
+  const saved = timedOut ? validateActions(run.actions) : undefined;
   return (
     <main
       className={
@@ -132,7 +169,9 @@ export function DailyGame() {
         {run
           ? run.status === 'verified'
             ? copy.won
-            : copy.runEnded
+            : timedOut
+              ? copy.timeUp
+              : copy.runEnded
           : copy.titleMain}
         {run?.status === 'verified' && (
           <Reunion
@@ -143,6 +182,7 @@ export function DailyGame() {
           />
         )}
       </h1>
+      {!run && <p>{copy.objective}</p>}
       {!ready && !error && <p role="status">{copy.loading}</p>}
       {error && (
         <>
@@ -181,7 +221,23 @@ export function DailyGame() {
                   )}
                 </p>
               )}
-              {run.status === 'expired' && <p>{copy.expiredRun}</p>}
+              {run.status === 'verified' && (
+                <p>{copy.victoryLine(run.runId)}</p>
+              )}
+              {timedOut && saved ? (
+                <>
+                  <p>{copy.timeoutLine(run.runId)}</p>
+                  <p>
+                    {copy.timeoutSummary(
+                      gameConfig.run.challengeDurationMs,
+                      saved.pulses,
+                      saved.count - saved.pulses
+                    )}
+                  </p>
+                </>
+              ) : (
+                run.status === 'expired' && <p>{copy.expiredRun}</p>
+              )}
               {run.status === 'rejected' && <p>{copy.rejectedRun}</p>}
             </section>
           )}
@@ -198,7 +254,7 @@ export function DailyGame() {
               <CopyResult key={run.runId} result={run.result} mode={run.mode} />
             )}
             <button
-              className={available ? 'primary' : undefined}
+              className={available || timedOut ? 'primary' : undefined}
               disabled={starting}
               onClick={() => void start(available ? 'ranked' : 'practice')}
             >

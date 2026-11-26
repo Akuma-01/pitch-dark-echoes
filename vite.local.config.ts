@@ -63,6 +63,9 @@ export default defineConfig({
             return result;
           },
         };
+        // Keep local browser tests stable when this host's wall clock is adjusted.
+        const runTime = () =>
+          Math.floor(performance.timeOrigin + performance.now());
         const runRoutes = createRunRoutes(
           () =>
             new RunService(
@@ -73,10 +76,10 @@ export default defineConfig({
                   async () => 'pitch-dark-local-only-fixture-v1',
                   new Date()
                 ),
-              // Keep local browser tests stable when this host's wall clock is adjusted.
-              () => Math.floor(performance.timeOrigin + performance.now())
+              runTime
             ),
-          () => 'local-preview-user'
+          () => 'local-preview-user',
+          runTime
         );
         const community = communityRoutes(
           () => ({

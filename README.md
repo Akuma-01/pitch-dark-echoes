@@ -43,7 +43,13 @@ Sonar has a 300 ms cooldown. Ranked replay also enforces per-run limits. Movemen
 never stacked). Walls appear when reached, hold for 1.4 seconds, then fade for
 0.7 seconds. Reloading resumes an active run from its checkpoint and any saved local actions.
 
-**Mute sound** and **Reduce motion** persist between visits. Reduced motion
+New daily ranked and practice puzzles give you five minutes from your first move
+or echo. Reloading or leaving the webview keeps the same deadline. Reaching the
+exit requires a submission received before that deadline. A ranked timeout
+unlocks practice for the same challenge. Previously published puzzles keep their
+original timing rules, and the Forgotten Chamber remains untimed.
+
+Open **Settings** during play for instructions, **Mute sound**, and **Reduce motion**. Both preferences persist between visits. Reduced motion
 initially follows your system preference and replaces ring/fade animation with
 steady reveals using the same arrival and expiry times. The audio context starts
 only after a user-triggered echo; audio failures never block play.

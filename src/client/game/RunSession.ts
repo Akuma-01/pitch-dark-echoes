@@ -16,12 +16,17 @@ import type {
   PublicRun,
   SyncRequest,
 } from '../../shared/runs/types';
+import { RunClock } from './RunClock';
 export class RunRequestError extends Error {
   constructor(readonly status: number) {
     super(status === 401 ? copy.signIn : copy.runRequestFailed);
   }
 }
-export async function runRequest<T>(path: string, body?: unknown): Promise<T> {
+export async function runRequest<T>(
+  path: string,
+  body?: unknown,
+  clock?: RunClock
+): Promise<T> {
   const abort = new AbortController();
   const timeout = setTimeout(
     () => abort.abort(),
@@ -40,7 +45,11 @@ export async function runRequest<T>(path: string, body?: unknown): Promise<T> {
           }
     );
     if (!response.ok) throw new RunRequestError(response.status);
-    return (await response.json()) as T;
+    const data = (await response.json()) as T;
+    const timestamp = Number(response.headers.get('X-Run-Time'));
+    if (Number.isSafeInteger(timestamp) && timestamp > 0)
+      clock?.synchronize(timestamp);
+    return data;
   } finally {
     clearTimeout(timeout);
   }
@@ -54,10 +63,12 @@ export class RunSession {
   private busy: Promise<void> | undefined;
   private disposed = false;
   private finishing = false;
+  private checkingTime = false;
   constructor(
     public run: PublicRun,
     private changed: (run: PublicRun) => void,
-    private failed: (message: string) => void
+    private failed: (message: string) => void,
+    private clock = new RunClock()
   ) {
     this.actions = structuredClone(run.actions);
     this.acknowledged = expand(run.actions).length;
@@ -65,6 +76,9 @@ export class RunSession {
       const cached = JSON.parse(localStorage.getItem(this.key) ?? 'null');
       if (
         cached?.challengeId === run.challenge.challenge.id &&
+        (!this.timed ||
+          run.firstActionAtMs !== undefined ||
+          validateActions(cached.actions).count === 1) &&
         isPrefix(expand(run.actions), expand(cached.actions))
       ) {
         replay(decodeMaze(run.challenge.maze), cached.actions);
@@ -76,6 +90,56 @@ export class RunSession {
     const checked = validateActions(this.actions);
     this.count = checked.count;
     this.pulses = checked.pulses;
+  }
+  get timed(): boolean {
+    return this.run.challenge.maze.rulesVersion === 3;
+  }
+  get awaitingFirstCheckpoint(): boolean {
+    return (
+      this.timed && this.run.firstActionAtMs === undefined && this.count > 0
+    );
+  }
+  remainingMs(): number {
+    return this.run.firstActionAtMs === undefined
+      ? gameConfig.run.challengeDurationMs
+      : Math.max(0, this.run.expiresAtMs - this.clock.now());
+  }
+  async checkTimeout(): Promise<boolean> {
+    if (this.checkingTime || this.disposed || this.run.status !== 'active')
+      return false;
+    this.checkingTime = true;
+    try {
+      const response = await runRequest<PublicRun>(
+        'timeout',
+        {
+          runId: this.run.runId,
+          actions: this.actions,
+        },
+        this.clock
+      );
+      if (response.status !== 'active') this.end(response);
+      else if (!this.disposed) this.failed('');
+      return response.status === 'active';
+    } catch (error) {
+      if (!(await this.recoverEnded(error)) && !this.disposed)
+        this.failed(copy.clockFailed);
+      return false;
+    } finally {
+      this.checkingTime = false;
+    }
+  }
+  async restoreTimeout(terminal = this.run): Promise<PublicRun> {
+    if (
+      terminal.firstActionAtMs === undefined ||
+      terminal.status !== 'expired' ||
+      this.count <= validateActions(terminal.actions).count
+    )
+      return terminal;
+    return runRequest<PublicRun>(
+      'timeout',
+      { runId: this.run.runId, actions: this.actions },
+      this.clock
+    );
   }
   private get key() {
     return `pitch-dark:run:${this.run.runId}`;
@@ -94,6 +158,13 @@ export class RunSession {
     }
   }
   canRecord = (action: Action): boolean => {
+    if (
+      this.run.status !== 'active' ||
+      this.finishing ||
+      (this.timed && !this.remainingMs())
+    )
+      return false;
+    if (this.awaitingFirstCheckpoint) return false;
     const last = this.actions.at(-1);
     const merged =
       action.type === 'move' &&
@@ -112,9 +183,13 @@ export class RunSession {
     if (action.type === 'sonar') this.pulses++;
     appendAction(this.actions, action);
     this.save();
-    if (this.count - this.acknowledged >= gameConfig.run.checkpointActions)
+    if (this.awaitingFirstCheckpoint || this.count >= this.nextCheckpoint())
       void this.flush();
   };
+  private nextCheckpoint() {
+    const batch = gameConfig.run.checkpointActions;
+    return (Math.floor(this.acknowledged / batch) + 1) * batch;
+  }
   flush(force = false): Promise<void> {
     if (this.busy)
       return force ? this.busy.then(() => this.flush(true)) : this.busy;
@@ -125,31 +200,39 @@ export class RunSession {
           this.run.status === 'active' &&
           all.length > this.acknowledged &&
           (force ||
-            all.length - this.acknowledged >= gameConfig.run.checkpointActions)
+            this.awaitingFirstCheckpoint ||
+            all.length >= this.nextCheckpoint())
         ) {
           this.pending ??= {
             runId: this.run.runId,
             sequence: this.run.sequence + 1,
-            batchId: crypto.randomUUID(),
+            batchId: this.awaitingFirstCheckpoint
+              ? 'first-' + this.run.runId
+              : crypto.randomUUID(),
             actions: compress(
               all.slice(
                 this.acknowledged,
-                this.acknowledged + gameConfig.run.checkpointActions
+                this.awaitingFirstCheckpoint ? 1 : this.nextCheckpoint()
               )
             ),
           };
-          const response = await runRequest<PublicRun>('sync', this.pending);
+          const response = await runRequest<PublicRun>(
+            'sync',
+            this.pending,
+            this.clock
+          );
+          if (this.run.status !== 'active') return;
           const count = expand(response.actions).length;
           if (!isPrefix(expand(response.actions), expand(this.actions)))
             throw new Error(copy.runConflict);
+          if (response.status !== 'active') {
+            this.end(await this.restoreTimeout(response));
+            return;
+          }
           this.run = response;
           this.acknowledged = count;
           this.pending = undefined;
           all = expand(this.actions);
-          if (response.status !== 'active') {
-            this.end(response);
-            return;
-          }
           if (!this.disposed) this.failed('');
         }
       } catch (error) {
@@ -173,7 +256,11 @@ export class RunSession {
     if (this.finishing) return;
     this.finishing = true;
     try {
-      await this.flush();
+      if (this.awaitingFirstCheckpoint) await this.flush(true);
+      if (this.awaitingFirstCheckpoint) throw new Error(copy.syncFailed);
+      if (this.timed) await this.busy;
+      else await this.flush();
+      if (this.run.status !== 'active') return;
       const response = await runRequest<PublicRun>('submit', {
         runId: this.run.runId,
         actions: this.actions,
@@ -209,7 +296,7 @@ export class RunSession {
         active.run?.runId === this.run.runId &&
         active.run.status !== 'active'
       ) {
-        this.end(active.run);
+        this.end(await this.restoreTimeout(active.run));
         return true;
       }
     } catch {
@@ -218,6 +305,7 @@ export class RunSession {
     return false;
   }
   private end(run: PublicRun) {
+    if (this.run.status !== 'active') return;
     this.run = run;
     if (run.status !== 'active')
       try {

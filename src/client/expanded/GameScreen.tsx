@@ -11,6 +11,7 @@ import {
 import { copy } from '../../shared/copy';
 import { toCompactMaze } from '../../shared/maze/compactMaze';
 import { createMirrorMaze } from '../../shared/maze/mirrorMaze';
+import { CommunityDialog } from '../components/CommunityDialog';
 import { EndRankedAttempt } from '../components/EndRankedAttempt';
 import { Figure, Reunion } from '../components/Characters';
 import { MovementPad } from '../components/MovementPad';
@@ -21,6 +22,8 @@ import { movementKey } from '../game/keyboard';
 import { reportReady } from '../telemetry/ready';
 import { AudioEngine } from '../audio/AudioEngine';
 import type { usePreferences } from '../game/usePreferences';
+
+import { RunCountdown } from '../components/RunCountdown';
 
 export function GameScreen({
   maze,
@@ -55,7 +58,10 @@ export function GameScreen({
   );
   useEffect(() => {
     if (!session) return;
-    controller.setActionListener(session.record, session.canRecord);
+    controller.setActionListener(session.record, (action) =>
+      session.awaitingFirstCheckpoint ? 'pending' : session.canRecord(action)
+    );
+    if (session.awaitingFirstCheckpoint) void session.flush();
     const hide = () => {
       if (document.hidden) void session.flush(true);
     };
@@ -136,17 +142,23 @@ export function GameScreen({
         frame = 0;
       } else schedule();
     };
-    const observer = new ResizeObserver(() => {
+    const area = element.parentElement!;
+    // The layout reserves the control rows first. Fit the backing canvas to
+    // the resulting slot, including after a webview resize or a recovery alert.
+    const fitBoard = () => {
+      element.style.width =
+        Math.min(area.clientWidth, area.clientHeight) + 'px';
       renderer.resize();
       schedule();
-    });
-    observer.observe(element);
+    };
+    const observer = new ResizeObserver(fitBoard);
+    observer.observe(area);
+    fitBoard();
     const unsubscribe = controller.subscribe(schedule);
     const stopMovement = () => controller.clearMovement();
     window.addEventListener('blur', stopMovement);
     window.addEventListener('pagehide', stopMovement);
     document.addEventListener('visibilitychange', visibility);
-    render();
     return () => {
       stopMovement();
       window.removeEventListener('blur', stopMovement);
@@ -185,6 +197,23 @@ export function GameScreen({
     audio.current?.silence();
     controller.reset();
     screen.current?.focus({ preventScroll: true });
+  }
+  let feedback: string = copy[snapshot.feedback];
+  if (
+    session?.timed &&
+    snapshot.feedback === 'ready' &&
+    !session.actions.length
+  )
+    feedback = copy.clockHint;
+  else if (session && snapshot.feedback === 'won') feedback = copy.exitReached;
+  else if (snapshot.feedback === 'echoSent') {
+    if (snapshot.expanding) feedback = copy.slowed;
+    else if (snapshot.pulseCount === 1 && !snapshot.pulses.length)
+      feedback =
+        (controller.maze.rulesVersion ?? 1) >= 2
+          ? copy.thirdEchoHint
+          : copy.echoHint;
+    else if (snapshot.mirrors.length) feedback = copy.mirrorHelp;
   }
   return (
     <main
@@ -244,183 +273,189 @@ export function GameScreen({
     >
       <header className="game-header">
         <div>
-          <h1>{copy.title}</h1>
+          <h1>{copy.titleMain}</h1>
           <p>{label ?? copy.prototype}</p>
         </div>
-        {session?.run.mode === 'ranked' && snapshot.phase === 'playing' && (
-          <EndRankedAttempt session={session} />
-        )}
-        {(!session ||
-          (session.run.mode === 'practice' &&
-            snapshot.phase === 'playing')) && (
-          <button onClick={restart}>
-            {session ? copy.endAttempt : copy.reset}
-          </button>
-        )}
-      </header>
-      <div className="game-content">
-        <div className="board-area">
-          <div className="legend">
-            <span>
-              <Figure
-                role="player"
-                appearance={preferences.characters.player}
-              />
-              {copy.player}
-            </span>
-            <span>
-              <Figure
-                role="partner"
-                appearance={preferences.characters.partner}
-              />
-              {copy.exit}
-            </span>
-          </div>
-          <canvas
-            ref={canvas}
-            className="board"
-            role="img"
-            aria-label={
-              copy.board +
-              ' ' +
-              copy.destination(controller.maze.exit.x, controller.maze.exit.y)
-            }
-          />
-        </div>
-        <div className="game-panel">
-          <div className="feedback">
-            <p
-              role="status"
-              aria-atomic="true"
-              data-feedback={snapshot.feedback}
-            >
-              <span key={`${snapshot.attempts}:${snapshot.pulseCount}`}>
-                {copy[snapshot.feedback]}
-                <span className="sr-only">
-                  {' '}
-                  {copy.position(snapshot.position.x, snapshot.position.y)}
-                </span>
-              </span>
-            </p>
-            <span className="muted small">
-              {copy.echoes} {snapshot.pulseCount}
-            </span>
-          </div>
-          {session && runError && runError !== copy.submitFailed && (
-            <div className="run-recovery">
-              <p role="alert">{runError}</p>
-              {runError === copy.syncFailed && (
-                <button
-                  onClick={() => {
-                    screen.current?.focus({ preventScroll: true });
-                    void session.flush(true);
-                  }}
-                >
-                  {copy.retrySave}
-                </button>
-              )}
-              {runError === copy.runConflict && (
-                <button onClick={() => window.location.reload()}>
-                  {copy.reloadRun}
-                </button>
-              )}
-              {runError === copy.runRequestFailed && (
-                <button onClick={restart}>{copy.retry}</button>
-              )}
+        <div className="game-tools">
+          <CommunityDialog label={copy.settings}>
+            <div className="preferences">
+              <button
+                aria-pressed={preferences.muted}
+                onClick={() => {
+                  audio.current?.setMuted(!preferences.muted);
+                  preferences.toggleMuted();
+                }}
+              >
+                {copy.mute}
+              </button>
+              <button
+                aria-pressed={preferences.reducedMotion}
+                onClick={preferences.toggleMotion}
+              >
+                {copy.reduceMotion}
+              </button>
             </div>
+            <div className="game-help">
+              <p>{copy.enterHelp}</p>
+              <p>
+                <span className="keyboard-hint">{copy.echoHelp}</span>
+                <span className="touch-hint">{copy.touchControls}</span>
+              </p>
+              <p>
+                {(controller.maze.rulesVersion ?? 1) >= 2
+                  ? copy.thirdEchoHint
+                  : copy.echoHint}{' '}
+                {copy.mirrorHelp}
+              </p>
+            </div>
+          </CommunityDialog>
+          {session?.run.mode === 'ranked' && snapshot.phase === 'playing' && (
+            <EndRankedAttempt session={session} />
           )}
-          {snapshot.phase === 'won' ? (
-            <section className="result">
-              <h2 ref={resultHeading} tabIndex={-1}>
-                {copy.won}
-                {!session && (
-                  <Reunion
-                    characters={preferences.characters}
-                    animate={!preferences.reducedMotion}
-                  />
-                )}
-              </h2>
-              {session ? (
-                runError === copy.submitFailed ? (
-                  <>
-                    <p role="alert">{copy.submitFailed}</p>
-                    <button className="primary" onClick={retryVerification}>
-                      {copy.retrySubmit}
-                    </button>
-                  </>
-                ) : (
-                  <p role="status">{copy.verifying}</p>
-                )
-              ) : (
+          {(!session ||
+            (session.run.mode === 'practice' &&
+              snapshot.phase === 'playing')) && (
+            <button onClick={restart}>
+              {session ? copy.endAttempt : copy.reset}
+            </button>
+          )}
+        </div>
+      </header>
+      <div className="game-hud">
+        <div className="legend">
+          <span>
+            <Figure role="player" appearance={preferences.characters.player} />
+            {copy.player}
+          </span>
+          <span>
+            <Figure
+              role="partner"
+              appearance={preferences.characters.partner}
+            />
+            {copy.findPartner}
+          </span>
+        </div>
+        <div className="game-counters">
+          {session?.timed && (
+            <RunCountdown
+              session={session}
+              stopped={snapshot.phase === 'won'}
+            />
+          )}
+          <span className="muted small">
+            {copy.echoes} {snapshot.pulseCount}
+          </span>
+        </div>
+      </div>
+      <div className="board-area">
+        <canvas
+          ref={canvas}
+          className="board"
+          role="img"
+          aria-label={
+            copy.board +
+            ' ' +
+            copy.destination(controller.maze.exit.x, controller.maze.exit.y)
+          }
+        />
+      </div>
+      <div className="game-panel">
+        <div className="feedback">
+          <p role="status" aria-atomic="true" data-feedback={snapshot.feedback}>
+            <span key={`${snapshot.attempts}:${snapshot.pulseCount}`}>
+              {feedback}
+              <span className="sr-only">
+                {' '}
+                {copy.position(snapshot.position.x, snapshot.position.y)}
+              </span>
+            </span>
+          </p>
+        </div>
+        {session && runError && runError !== copy.submitFailed && (
+          <div className="run-recovery">
+            <p role="alert">{runError}</p>
+            {runError === copy.clockFailed && (
+              <button onClick={() => void session.checkTimeout()}>
+                {copy.retry}
+              </button>
+            )}
+            {runError === copy.syncFailed && (
+              <button
+                onClick={() => {
+                  screen.current?.focus({ preventScroll: true });
+                  void session.flush(true);
+                }}
+              >
+                {copy.retrySave}
+              </button>
+            )}
+            {runError === copy.runConflict && (
+              <button onClick={() => window.location.reload()}>
+                {copy.reloadRun}
+              </button>
+            )}
+            {runError === copy.runRequestFailed && (
+              <button onClick={restart}>{copy.retry}</button>
+            )}
+          </div>
+        )}
+        {snapshot.phase === 'won' ? (
+          <section className="result">
+            <h2 ref={resultHeading} tabIndex={-1}>
+              {session ? copy.exitReached : copy.won}
+              {!session && (
+                <Reunion
+                  characters={preferences.characters}
+                  animate={!preferences.reducedMotion}
+                />
+              )}
+            </h2>
+            {session ? (
+              runError === copy.submitFailed ? (
                 <>
-                  <p>{wonNote ?? copy.wonNote}</p>
-                  <button className="primary" onClick={restart}>
-                    {copy.restart}
+                  <p role="alert">{copy.submitFailed}</p>
+                  <button className="primary" onClick={retryVerification}>
+                    {copy.retrySubmit}
                   </button>
                 </>
-              )}
-            </section>
-          ) : (
-            <div className="control-row">
-              <div className="sonar-controls">
-                <button className="primary echo-button" onClick={sendEcho}>
-                  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <circle cx="12" cy="12" r="3" fill="currentColor" />
-                    <path
-                      d="M12 3a9 9 0 0 1 9 9M12 21a9 9 0 0 1-9-9"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                    />
-                  </svg>
-                  {copy.sendEcho}
+              ) : (
+                <p role="status">{copy.verifying}</p>
+              )
+            ) : (
+              <>
+                <p>{wonNote ?? copy.wonNote}</p>
+                <button className="primary" onClick={restart}>
+                  {copy.restart}
                 </button>
-                <p className="small muted">
-                  {snapshot.expanding ? (
-                    copy.slowed
-                  ) : snapshot.pulseCount === 1 && !snapshot.pulses.length ? (
-                    controller.maze.rulesVersion === 2 ? (
-                      copy.thirdEchoHint
-                    ) : (
-                      copy.echoHint
-                    )
-                  ) : snapshot.mirrors.length ? (
-                    copy.mirrorHelp
-                  ) : (
-                    <>
-                      <span className="keyboard-hint">{copy.echoHelp}</span>
-                      <span className="touch-hint">{copy.touchControls}</span>
-                    </>
-                  )}
-                </p>
-              </div>
-              <MovementPad
-                onHold={(source, direction) =>
-                  controller.holdMovement(source, direction)
-                }
-                onRelease={(source) => controller.releaseMovement(source)}
-                onMove={(direction) => controller.move(direction)}
-              />
-            </div>
-          )}
-          <div className="preferences">
-            <button
-              aria-pressed={preferences.muted}
-              onClick={() => {
-                audio.current?.setMuted(!preferences.muted);
-                preferences.toggleMuted();
-              }}
-            >
-              {copy.mute}
-            </button>
-            <button
-              aria-pressed={preferences.reducedMotion}
-              onClick={preferences.toggleMotion}
-            >
-              {copy.reduceMotion}
-            </button>
+              </>
+            )}
             {extraControl}
+          </section>
+        ) : (
+          <div className="control-row">
+            <div className="sonar-controls">
+              <button className="primary echo-button" onClick={sendEcho}>
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <circle cx="12" cy="12" r="3" fill="currentColor" />
+                  <path
+                    d="M12 3a9 9 0 0 1 9 9M12 21a9 9 0 0 1-9-9"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                  />
+                </svg>
+                {copy.sendEcho}
+              </button>
+              {extraControl}
+            </div>
+            <MovementPad
+              onHold={(source, direction) =>
+                controller.holdMovement(source, direction)
+              }
+              onRelease={(source) => controller.releaseMovement(source)}
+              onMove={(direction) => controller.move(direction)}
+            />
           </div>
-        </div>
+        )}
       </div>
     </main>
   );

@@ -19,6 +19,7 @@ export type PublicRun = {
   status: RunStatus;
   startedAtMs: number;
   expiresAtMs: number;
+  firstActionAtMs?: number;
   sequence: number;
   actions: RleAction[];
   challenge: ChallengeResponse;

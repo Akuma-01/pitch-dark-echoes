@@ -65,8 +65,16 @@ try {
       await page
         .getByRole('button', { name: 'Send echo', exact: true })
         .waitFor();
-      if (scenario === 'player reduce')
+      if (scenario === 'player reduce') {
+        await page
+          .getByRole('button', { name: 'Settings', exact: true })
+          .click();
         await page.getByRole('button', { name: 'Reduce motion' }).click();
+        await page
+          .getByRole('dialog')
+          .getByRole('button', { name: 'Close' })
+          .click();
+      }
       const { run } = await (
         await page.request.get(url + 'api/runs/active')
       ).json();

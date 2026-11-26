@@ -17,6 +17,7 @@ export type StoredRun = PublicRun & {
   startRequestId: string;
   receipts: { sequence: number; batchId: string; digest: string }[];
   submissionDigest?: string;
+  timeoutRecorded?: true;
 };
 export type UserRuns = {
   current?: StoredRun;

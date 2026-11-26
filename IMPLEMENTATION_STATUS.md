@@ -1,5 +1,67 @@
 # Implementation status
 
+## Gameplay upgrade, milestone 7 — Mobile gameplay layout (2026-11-26)
+
+The active game puts the objective, timer and echo count above the square
+board. A two-line status area keeps the echo button and direction pad steady
+as messages change. Community Echo sits beneath Send echo. Settings opens a
+keyboard-accessible dialog with mute, reduced motion and instructions. The
+Chamber retains its own return action in the same position.
+
+Portrait uses the height remaining after the header, HUD and controls take
+their space. In landscape and on wide screens the controls sit beside the maze.
+The existing resize observer fits the canvas to both dimensions of its slot.
+Safe-area padding and dynamic viewport sizing follow the embedded viewport.
+Exceptionally short windows and enlarged text can scroll naturally.
+
+**Files.** Client `expanded/GameScreen.tsx`, `styles/global.css`, shared
+`copy.ts`, browser scenarios `ranked-controls.mjs`, `identity-review.mjs`,
+`map-reveal.mjs`, README and this report.
+
+**Verification pending.** The browser checks cover board geometry, control
+visibility, status stability and settings navigation, including 320×568,
+360×640, 390×844 and short landscape viewports. Execution is deferred to
+milestone 8 with lint, type-check, unit tests and the production build. On a
+phone, open Settings, toggle sound, return to the board, then hold a direction
+while sending an echo and rotate the device. Reddit webview verification is
+pending. The timer and layout changes are in the same uncommitted worktree.
+
+
+## Gameplay upgrade, milestone 6 — Five-minute daily attempts (2026-11-26)
+
+Newly published daily puzzles use rules v3. The first move (including a blocked
+move) or sonar is checkpointed immediately. One Redis transaction stores
+that action and its server timestamp and sets the expiry to five minutes later.
+A repeated first batch returns the original receipt. Further input waits for
+confirmation. Ranked reservation still happens at start, with the previous
+two-hour expiry while waiting for input. Old daily records, in-flight v1/v2
+runs and their leaderboard results keep their published rules. The Chamber
+remains an untimed extra.
+
+The HUD uses server time and elapsed timestamps across reload and backgrounding.
+The display warns below one minute and fifteen seconds. Timed verification uses
+the first checkpoint as its origin. The server must receive the winning log
+before the deadline. At the boundary expiry wins. The timeout endpoint can
+replay an unsaved tail for personal statistics only. A lost device cache leaves
+the last saved statistics available. A timed-out ranked attempt offers practice.
+The lobby introduces the fictional-partner objective, and results have a short
+victory or timeout line stable across reloads.
+
+**Files.** Shared maze rules, compact-maze validation, config, run types and
+copy; server run service, store and routes; client RunClock, RunSession,
+RunCountdown, GameController, GameScreen, DailyGame, InlineApp and global CSS;
+local Vite adapter; README; run fixture, daily publication/generation and new
+clock tests, countdown browser scenario and identity walkthrough; this report.
+
+**Verification pending.** Added coverage for an unsent first action, lost
+acknowledgement, reload, clock expiry, clock warnings, server receipt at the
+boundary, a verified finish followed by a late timeout, and a practice retry.
+Lint, type-check, tests, build and browser execution are deferred to the combined
+pass. Still to verify in the Reddit webview: first-checkpoint latency, device
+sleep and readability of the timed HUD on small screens. Next is the responsive
+gameplay layout.
+
+
 ## Gameplay upgrade, milestone 5 — Player and partner (2026-11-26)
 
 The board and legend now show a cyan walking figure and an amber partner

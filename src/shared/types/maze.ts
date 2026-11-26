@@ -1,7 +1,7 @@
 export type Direction = 'N' | 'E' | 'S' | 'W';
 export type CellPosition = Readonly<{ x: number; y: number }>;
 export type WallSegment = Readonly<{ id: string; material: 'solid' }>;
-export type RulesVersion = 1 | 2;
+export type RulesVersion = 1 | 2 | 3;
 export type MazeDefinition = Readonly<{
   challengeId: string;
   generatorVersion: number;

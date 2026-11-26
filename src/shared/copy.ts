@@ -8,8 +8,34 @@ const elapsed = (ms: number) => {
     .join(':');
 };
 
+const victories = [
+  'Against all odds, you found someone.',
+  'Finally, a successful connection.',
+  'You found your person. Fictionally, at least.',
+];
+const timeouts = [
+  'Five minutes. Still single.',
+  'Apparently, love wasn’t just around the corner.',
+  'They were so close. Allegedly.',
+];
+function runLine(id: string, lines: string[]) {
+  let index = 0;
+  for (const letter of id)
+    index = (index * 31 + letter.charCodeAt(0)) % lines.length;
+  return lines[index]!;
+}
+
 export const copy = {
-  title: 'Pitch Dark: Echoes',
+  objective: 'Find your fictional soulmate.',
+  duration: elapsed,
+  timeLeft: 'Time remaining',
+  timeUp: 'Time’s up',
+  clockFailed: 'Time ran out. Reconnect to confirm the result.',
+  victoryLine: (id: string) => runLine(id, victories),
+  timeoutLine: (id: string) => runLine(id, timeouts),
+  timeoutSummary: (time: number, echoes: number, moves: number) =>
+    `Time survived ${elapsed(time)} · Saved ${counted(echoes, 'echo', 'echoes')} · ${counted(moves, 'move attempt', 'move attempts')}`,
+
   signIn: 'Sign in to Reddit to start or resume a run.',
   reloadRun: 'Reload saved run',
   rankedRules:
@@ -23,6 +49,7 @@ export const copy = {
   ending: 'Ending attempt…',
   endFailed: 'Could not confirm the end of this attempt. Try again.',
   endAttempt: 'End attempt',
+  exitReached: 'Partner found.',
   verifying: 'Checking your run…',
   runEnded: 'Attempt ended',
   expiredRun: 'Time ran out. This attempt has ended without a result.',
@@ -99,7 +126,7 @@ Echo cost: ${cost} · Time: ${elapsed(time)}`,
   dailyPreview: 'Daily maze · unranked preview',
   dailyUnavailable: 'Today’s maze is unavailable. Please try again later.',
   titleMain: 'Pitch Dark',
-  titleSub: 'Echoes',
+  clockHint: 'First move or echo starts the clock.',
   prototype: 'Echo Imprint prototype',
   prototypeNote: 'Fixed maze. No ranked attempt or saved result.',
   play: 'Enter the maze',
@@ -140,7 +167,8 @@ Echo cost: ${cost} · Time: ${elapsed(time)}`,
     W: 'Move west',
   },
   player: 'You',
-  exit: 'Partner at exit',
+  findPartner: 'Find your partner',
+  settings: 'Settings',
   destination: (x: number, y: number) =>
     `Partner at column ${x + 1}, row ${y + 1}.`,
   partner: 'Fictional partner',

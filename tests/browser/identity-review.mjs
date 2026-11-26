@@ -6,6 +6,7 @@ import { checkUnlockedChamber } from './unlocked-chamber.mjs';
 import { checkCheckpointRecovery } from './checkpoint-recovery.mjs';
 import { checkCorridorWalls } from './corridor-walls.mjs';
 import { checkMirrorPanel } from './mirror-panel.mjs';
+import { checkRunCountdown } from './run-countdown.mjs';
 import { checkCharacters } from './characters.mjs';
 const { chromium } = await import(
   process.env.PLAYWRIGHT_MODULE ?? 'playwright'
@@ -148,6 +149,9 @@ try {
   );
   await page.keyboard.press('Escape');
   await start.click();
+  const settings = page.getByRole('button', { name: 'Settings', exact: true });
+  await settings.click();
+  await page.getByRole('dialog', { name: 'Settings' }).waitFor();
   const mute = page.getByRole('button', { name: 'Mute sound' });
   await mute.focus();
   await page.keyboard.press('Space');
@@ -156,6 +160,8 @@ try {
     await mute.evaluate((el) => getComputedStyle(el).textDecorationLine),
     'underline'
   );
+  await page.keyboard.press('Escape');
+  assert.ok(await settings.evaluate((el) => el === document.activeElement));
   await page.getByRole('button', { name: 'End attempt' }).click();
   await page.getByRole('dialog').waitFor();
   await capture('confirmation');
@@ -213,6 +219,7 @@ try {
   await page.getByRole('heading', { name: 'Attempt ended' }).waitFor();
   await capture('unfinished');
   await checkUnlockedChamber(server, page, url, capture);
+  await checkRunCountdown(server, page, url);
   assert.deepEqual(failures, []);
   const sections = states.map(
     ({ name, files }) =>

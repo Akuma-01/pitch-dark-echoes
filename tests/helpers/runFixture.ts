@@ -3,6 +3,7 @@ import { RunService } from '../../src/server/runs/runService';
 import { createMirrorMaze } from '../../src/shared/maze/mirrorMaze';
 import { toCompactMaze } from '../../src/shared/maze/compactMaze';
 import { serializeMaze } from '../../src/shared/challenge/dailyChallenge';
+import type { RulesVersion } from '../../src/shared/types/maze';
 import { layoutHash } from '../../src/server/challenge/generateChallenge';
 import { compress, type Action } from '../../src/shared/runs/actions';
 export class RedisRunDouble implements RedisRuns {
@@ -66,12 +67,13 @@ export const winning = compress([
     direction,
   })),
 ] as Action[]);
-export function fixture() {
+export function fixture(rulesVersion?: RulesVersion) {
   const redis = new RedisRunDouble();
   let clock = Date.UTC(2026, 10, 18, 12),
     id = 0;
   const maze = {
     ...toCompactMaze(createMirrorMaze()),
+    ...(rulesVersion === undefined ? {} : { rulesVersion }),
     challengeId: '2026-11-18:v1',
     generatorVersion: 1,
   };

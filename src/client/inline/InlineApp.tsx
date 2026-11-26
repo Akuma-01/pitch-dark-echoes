@@ -12,17 +12,16 @@ export function InlineApp() {
   return (
     <main className="screen inline">
       <header>
-        <h1>
-          {copy.titleMain}
-          <span>{copy.titleSub}</span>
-        </h1>
+        <h1>{copy.titleMain}</h1>
         <p className="muted">
           {day ? copy.datedTitle(copy.dailyTitle, day) : copy.dailyTitle}
         </p>
       </header>
       <SignalMark />
       <div className="entry">
-        <p>{copy.enterHelp}</p>
+        <p>
+          {copy.objective} {copy.enterHelp}
+        </p>
         <button
           className="primary"
           onClick={(event) => {

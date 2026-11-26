@@ -65,10 +65,10 @@ export class GameController {
   }
   private recoveredExpansionUntil = -Infinity;
   private actionListener: ((action: Action) => void) | undefined;
-  private allowAction: ((action: Action) => boolean) | undefined;
+  private allowAction: ((action: Action) => boolean | 'pending') | undefined;
   setActionListener(
     listener: ((action: Action) => void) | undefined,
-    allow?: (action: Action) => boolean
+    allow?: (action: Action) => boolean | 'pending'
   ): void {
     this.allowAction = allow;
     this.actionListener = listener;
@@ -147,8 +147,9 @@ export class GameController {
           )
         : gameConfig.moveCooldownMs;
     if (this.snapshot.phase === 'won' || now - this.lastAttempt < delay) return;
-    if (this.allowAction && !this.allowAction({ type: 'move', direction })) {
-      this.clearMovement();
+    const allowed = this.allowAction?.({ type: 'move', direction });
+    if (allowed === false || allowed === 'pending') {
+      if (allowed === false) this.clearMovement();
       return;
     }
     this.lastAttempt = now;
@@ -184,7 +185,8 @@ export class GameController {
       now - this.lastPulse < gameConfig.sonarCooldownMs
     )
       return false;
-    if (this.allowAction && !this.allowAction({ type: 'sonar' })) return false;
+    if (this.allowAction && this.allowAction({ type: 'sonar' }) !== true)
+      return false;
     this.lastPulse = now;
     const origin = { ...this.snapshot.position };
     const pulse: Pulse = {

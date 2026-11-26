@@ -45,6 +45,26 @@ function runMaze(run: StoredRun) {
     throw new Error('Stored run challenge mismatch.');
   return maze;
 }
+function timedOutResult(run: StoredRun, value: unknown): PublicRun {
+  // A late tail can supply personal DNF statistics only. An earlier /active
+  // may already have observed expiry. No path here creates a verified result.
+  if (!run.timeoutRecorded && run.firstActionAtMs !== undefined) {
+    try {
+      const { actions } = validateActions(value);
+      if (
+        isPrefix(expand(run.actions), expand(actions)) &&
+        replay(runMaze(run), actions).minimumTimeMs <=
+          gameConfig.run.challengeDurationMs
+      ) {
+        run.actions = actions;
+        run.timeoutRecorded = true;
+      }
+    } catch (error) {
+      if (!(error instanceof ActionError)) throw error;
+    }
+  }
+  return publicRun(run);
+}
 function digest(value: unknown): string {
   return createHash('sha256').update(JSON.stringify(value)).digest('hex');
 }
@@ -72,6 +92,9 @@ function publicRun(run: StoredRun): PublicRun {
       actions,
       challenge,
     },
+    ...(run.firstActionAtMs === undefined
+      ? {}
+      : { firstActionAtMs: run.firstActionAtMs }),
     ...(result ? { result } : {}),
     ...(reason ? { reason } : {}),
   };
@@ -190,12 +213,24 @@ export class RunService {
         run.receipts.length >= gameConfig.run.maxBatches
       )
         throw new RunError('Checkpoint sequence rejected.', 409);
+      const firstTimedAction =
+        run.challenge.maze.rulesVersion === 3 &&
+        run.firstActionAtMs === undefined;
+      if (firstTimedAction && checked.count !== 1)
+        throw new RunError('Checkpoint the first action separately.', 409);
       const actions = compress([
         ...expand(run.actions),
         ...expand(checked.actions),
       ]);
       const verified = replay(runMaze(run), actions);
-      if (verified.minimumTimeMs > now - run.startedAtMs)
+      if (firstTimedAction) {
+        run.firstActionAtMs = now;
+        run.expiresAtMs = now + gameConfig.run.challengeDurationMs;
+      }
+      if (
+        verified.minimumTimeMs >
+        now - (run.firstActionAtMs ?? run.startedAtMs)
+      )
         throw new RunError('Checkpoint arrived too soon.', 422);
       run.actions = actions;
       run.sequence = request.sequence;
@@ -212,10 +247,18 @@ export class RunService {
     return this.store.change(user, (state) => {
       expire(state, now);
       const run = owned(state, user, id);
+      if (run.status === 'expired' && run.firstActionAtMs !== undefined)
+        return timedOutResult(run, value);
       const hash = digest(value ?? null);
       if (run.submissionDigest === hash && run.status !== 'active')
         return publicRun(run);
       if (run.status !== 'active') throw new RunError('Run has ended.', 409);
+      if (
+        run.challenge.maze.rulesVersion === 3 &&
+        run.firstActionAtMs === undefined
+      )
+        throw new RunError('First action has not been recorded.', 409);
+      const origin = run.firstActionAtMs ?? run.startedAtMs;
       const maze = runMaze(run);
       try {
         const { actions } = validateActions(value);
@@ -225,7 +268,7 @@ export class RunService {
         if (!verified.completed) throw new ActionError('Exit not reached.');
         if (run.mode === 'ranked' && !verified.sonarPulses)
           throw new ActionError('Ranked completion requires an echo.');
-        if (verified.minimumTimeMs > now - run.startedAtMs)
+        if (verified.minimumTimeMs > now - origin)
           throw new ActionError('Completion was too fast.');
         run.actions = actions;
         run.result = {
@@ -234,7 +277,7 @@ export class RunService {
           sonarPulses: verified.sonarPulses,
           collisions: verified.collisions,
           effectiveEchoCost: verified.effectiveEchoCost,
-          completionTimeMs: now - run.startedAtMs,
+          completionTimeMs: now - origin,
           completedAtMs: now,
           imprintedWallIds: verified.imprintedWallIds,
           walkedCellIds: verified.walkedCellIds,
@@ -246,6 +289,16 @@ export class RunService {
       }
       run.submissionDigest = hash;
       return publicRun(run);
+    });
+  }
+  async timeout(user: string, id: string, value: unknown): Promise<PublicRun> {
+    const now = this.now();
+    return this.store.change(user, (state) => {
+      const run = owned(state, user, id);
+      expire(state, now);
+      return run.status === 'expired'
+        ? timedOutResult(run, value)
+        : publicRun(run);
     });
   }
   async abandon(user: string, id: string): Promise<PublicRun> {

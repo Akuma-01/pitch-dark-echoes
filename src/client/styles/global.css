@@ -174,6 +174,52 @@ h2 {
 .exit-icon {
   color: var(--amber);
 }
+.character-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s1);
+  margin: var(--s2) 0 0;
+  border: 0;
+  padding: 0;
+}
+.character-choices legend {
+  margin-bottom: var(--s1);
+}
+.character-choices button {
+  display: grid;
+  justify-items: center;
+  padding: var(--s1);
+  font-size: var(--text-xs);
+}
+.character-choices button[aria-pressed='true'] {
+  border-color: var(--phosphor);
+  text-decoration: underline;
+}
+.character-choices svg {
+  width: var(--s6);
+  height: var(--s6);
+}
+.reunion {
+  display: inline-flex;
+  margin-inline-start: var(--s2);
+  vertical-align: baseline;
+}
+.reunion svg {
+  width: 0.55em;
+  height: 0.7em;
+  overflow: visible;
+}
+.reunion.arriving .player-icon {
+  animation: meet-partner var(--transition-duration) var(--ease) both;
+}
+@keyframes meet-partner {
+  from {
+    transform: translateX(-0.35em) rotate(-6deg);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
 .board {
   width: 100%;
   aspect-ratio: 1;

@@ -34,7 +34,7 @@ npm run dev:local
 ```
 
 Open **http://127.0.0.1:5173/** and select **Enter the maze**. Use arrow keys,
-WASD, or the direction buttons to move the cyan diamond to the amber doorway.
+WASD, or the direction buttons to walk the cyan figure to the amber partner with a raised hand.
 Tap for one step or hold to walk. Releasing finishes the current step. With
 reduced motion enabled, the marker moves directly to each accepted cell.
 Press **Send echo** (or Space when a control is not focused) to see nearby walls.

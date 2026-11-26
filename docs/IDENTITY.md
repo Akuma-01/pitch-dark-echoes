@@ -1,7 +1,7 @@
 # Pitch Dark: Echoes — identity
 
 The screen is a listening instrument: oscilloscope phosphor on black. A small
-cyan signal searches for an amber doorway. The board is the focal point;
+cyan walker searches for an amber figure with one hand raised. The board is the focal point;
 surrounding controls stay quiet and practical.
 
 ## Tokens
@@ -20,7 +20,7 @@ surrounding controls stay quiet and practical.
 
 Text uses text/muted/phosphor/amber on ink or panel; primary buttons use ink on
 phosphor. Walls and control boundaries use imprint. Never communicate state
-with colour alone: a diamond is the player, an open doorway is the exit, and
+with colour alone: the walking figure is the player, the waiting figure raises a hand at the exit, and
 collision/completion have visible text. Mirrors have an angled frame and an
 asymmetric edge highlight.
 
@@ -47,7 +47,7 @@ ring and actual maze already establish the instrument metaphor.
 ```
 Inline                         Expanded
 Title       broken ring        Title           Restart
-Invitation                     You ◇       Exit doorway
+Invitation                     You         Partner at exit
 Enter the maze                 [      square maze      ]
 Prototype note                 Feedback       Steps
 Community empty state          Instructions   direction pad
@@ -59,8 +59,8 @@ Phase 2 adds only action-driven sonar motion. An anchored, clipped cyan ring
 expands over 720 ms (6 cells × 120 ms); it is cosmetic and cannot reveal walls.
 Wall arrivals come from integer trace steps. Hold each reached wall for 1400 ms,
 then fade over 700 ms. Ring opacity is `--echo-ring-opacity: 0.45` and stroke is
-`--echo-ring-width: 1.5` CSS pixels. No glow, screen shake, idle animation, or
-collision-driven wall flash. The Send echo control uses the game's broken-ring
+`--echo-ring-width: 1.5` CSS pixels. Characters have a soft local glow, a breathing idle, and a walking gait. Reduced
+motion holds their poses still and skips the reunion transition. The Send echo control uses the game's broken-ring
 mark; mute and reduced motion use labelled, pressed-state buttons.
 
 Reduced motion hides the expanding ring and holds walls steadily until their

@@ -6,6 +6,7 @@ import { checkUnlockedChamber } from './unlocked-chamber.mjs';
 import { checkCheckpointRecovery } from './checkpoint-recovery.mjs';
 import { checkCorridorWalls } from './corridor-walls.mjs';
 import { checkMirrorPanel } from './mirror-panel.mjs';
+import { checkCharacters } from './characters.mjs';
 const { chromium } = await import(
   process.env.PLAYWRIGHT_MODULE ?? 'playwright'
 );
@@ -105,6 +106,7 @@ try {
   await page.getByRole('progressbar').waitFor();
   await checkCorridorWalls(page);
   await checkMirrorPanel(page);
+  await checkCharacters(page);
   await capture('entry');
   await page.getByRole('button', { name: 'Enter the maze' }).focus();
   await page.keyboard.press('Enter');
@@ -112,6 +114,39 @@ try {
   await start.waitFor();
   await page.getByRole('progressbar').waitFor();
   await capture('ranked-lobby');
+  const picker = page.getByRole('button', { name: 'Characters', exact: true });
+  await picker.click();
+  const player = page.getByRole('group', { name: 'You', exact: true });
+  const partner = page.getByRole('group', { name: 'Fictional partner' });
+  assert.equal(
+    await player
+      .getByRole('button', { name: 'Neutral' })
+      .getAttribute('aria-pressed'),
+    'true'
+  );
+  assert.equal(
+    await partner
+      .getByRole('button', { name: 'Neutral' })
+      .getAttribute('aria-pressed'),
+    'true'
+  );
+  await player.getByRole('button', { name: 'Masculine' }).click();
+  await partner.getByRole('button', { name: 'Feminine' }).click();
+  await page.reload();
+  await picker.click();
+  assert.equal(
+    await player
+      .getByRole('button', { name: 'Masculine' })
+      .getAttribute('aria-pressed'),
+    'true'
+  );
+  assert.equal(
+    await partner
+      .getByRole('button', { name: 'Feminine' })
+      .getAttribute('aria-pressed'),
+    'true'
+  );
+  await page.keyboard.press('Escape');
   await start.click();
   const mute = page.getByRole('button', { name: 'Mute sound' });
   await mute.focus();
@@ -162,7 +197,11 @@ try {
   await verify.click();
   assert.deepEqual((await retryRequest).postDataJSON(), firstSubmission);
   await page.locator('.community-panel canvas').waitFor();
+  await page.locator('.reunion.arriving').waitFor();
   await capture('verified');
+  await page.reload();
+  await page.locator('.reunion').waitFor();
+  assert.equal(await page.locator('.reunion.arriving').count(), 0);
   await page.getByRole('button', { name: 'Compare runs', exact: true }).click();
   await page.getByRole('meter').waitFor();
   await capture('comparison');

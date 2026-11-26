@@ -10,6 +10,7 @@ import type {
 import { copy } from '../../shared/copy';
 import { usePreferences } from '../game/usePreferences';
 import { CommunityDialog } from '../components/CommunityDialog';
+import { CharacterPicker, Reunion } from '../components/Characters';
 import { CopyResult } from './CopyResult';
 import { GameScreen } from './GameScreen';
 import { SignalMark } from '../components/SignalMark';
@@ -133,6 +134,14 @@ export function DailyGame() {
             ? copy.won
             : copy.runEnded
           : copy.titleMain}
+        {run?.status === 'verified' && (
+          <Reunion
+            characters={preferences.characters}
+            animate={
+              !preferences.reducedMotion && session?.run.runId === run.runId
+            }
+          />
+        )}
       </h1>
       {!ready && !error && <p role="status">{copy.loading}</p>}
       {error && (
@@ -195,6 +204,10 @@ export function DailyGame() {
             >
               {available ? copy.startRanked : copy.startPractice}
             </button>
+            <CharacterPicker
+              characters={preferences.characters}
+              select={preferences.selectCharacter}
+            />
           </div>
           {run && (
             <CommunityResults

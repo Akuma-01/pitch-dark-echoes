@@ -1,5 +1,21 @@
 import { useEffect, useState } from 'react';
 
+import {
+  appearances,
+  type Appearance,
+  type CharacterRole,
+  type Characters,
+} from './characters';
+
+function readAppearance(role: CharacterRole): Appearance {
+  try {
+    const value = localStorage.getItem(`pitch-dark:${role}-appearance`);
+    return appearances.find((item) => item === value) ?? 'neutral';
+  } catch {
+    return 'neutral';
+  }
+}
+
 export function readPreference(key: string): boolean | null {
   try {
     const value = localStorage.getItem(`pitch-dark:${key}`);
@@ -8,7 +24,7 @@ export function readPreference(key: string): boolean | null {
     return null;
   }
 }
-function save(key: string, value: boolean): void {
+function save(key: string, value: boolean | Appearance): void {
   try {
     localStorage.setItem(`pitch-dark:${key}`, String(value));
   } catch {
@@ -16,6 +32,14 @@ function save(key: string, value: boolean): void {
   }
 }
 export function usePreferences() {
+  const [characters, setCharacters] = useState<Characters>(() => ({
+    player: readAppearance('player'),
+    partner: readAppearance('partner'),
+  }));
+  function selectCharacter(role: CharacterRole, value: Appearance) {
+    setCharacters((previous) => ({ ...previous, [role]: value }));
+    save(`${role}-appearance`, value);
+  }
   const [muted, setMuted] = useState(() => readPreference('muted') ?? false);
   const [motionOverride, setMotionOverride] = useState(() =>
     readPreference('reduced-motion')
@@ -31,6 +55,8 @@ export function usePreferences() {
   }, []);
   const reducedMotion = motionOverride ?? systemMotion;
   return {
+    characters,
+    selectCharacter,
     muted,
     reducedMotion,
     toggleMuted: () => {

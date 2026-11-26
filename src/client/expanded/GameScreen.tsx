@@ -12,6 +12,7 @@ import { copy } from '../../shared/copy';
 import { toCompactMaze } from '../../shared/maze/compactMaze';
 import { createMirrorMaze } from '../../shared/maze/mirrorMaze';
 import { EndRankedAttempt } from '../components/EndRankedAttempt';
+import { Figure, Reunion } from '../components/Characters';
 import { MovementPad } from '../components/MovementPad';
 import { GameCanvas } from '../game/GameCanvas';
 import { GameController } from '../game/GameController';
@@ -100,9 +101,15 @@ export function GameScreen({
   useEffect(() => {
     const element = canvas.current;
     if (!element) return;
-    const renderer = new GameCanvas(element, controller.maze);
+    const renderer = new GameCanvas(
+      element,
+      controller.maze,
+      preferences.characters
+    );
     let frame = 0;
+    let idleTimer: number | undefined;
     const schedule = () => {
+      window.clearTimeout(idleTimer);
       if (!frame && !document.hidden) frame = requestAnimationFrame(render);
     };
     const render = () => {
@@ -118,10 +125,13 @@ export function GameScreen({
         state.expanding
       )
         schedule();
+      else if (!preferences.reducedMotion && !document.hidden && !frame)
+        idleTimer = window.setTimeout(schedule, 160);
     };
     const visibility = () => {
       if (document.hidden) {
         controller.clearMovement();
+        window.clearTimeout(idleTimer);
         cancelAnimationFrame(frame);
         frame = 0;
       } else schedule();
@@ -144,10 +154,11 @@ export function GameScreen({
       renderer.dispose();
       observer.disconnect();
       unsubscribe();
+      window.clearTimeout(idleTimer);
       cancelAnimationFrame(frame);
       document.removeEventListener('visibilitychange', visibility);
     };
-  }, [controller, preferences.reducedMotion]);
+  }, [controller, preferences.reducedMotion, preferences.characters]);
   useEffect(() => {
     if (snapshot.phase === 'won')
       resultHeading.current?.focus({ preventScroll: true });
@@ -251,24 +262,17 @@ export function GameScreen({
         <div className="board-area">
           <div className="legend">
             <span>
-              <svg
-                className="player-icon"
-                viewBox="0 0 16 16"
-                aria-hidden="true"
-              >
-                <path d="m8 2 6 6-6 6-6-6Z" fill="currentColor" />
-              </svg>
+              <Figure
+                role="player"
+                appearance={preferences.characters.player}
+              />
               {copy.player}
             </span>
             <span>
-              <svg
-                className="exit-icon"
-                viewBox="0 0 16 16"
-                fill="none"
-                aria-hidden="true"
-              >
-                <path d="M3 14V2h10v12" stroke="currentColor" strokeWidth="2" />
-              </svg>
+              <Figure
+                role="partner"
+                appearance={preferences.characters.partner}
+              />
               {copy.exit}
             </span>
           </div>
@@ -276,7 +280,11 @@ export function GameScreen({
             ref={canvas}
             className="board"
             role="img"
-            aria-label={copy.board}
+            aria-label={
+              copy.board +
+              ' ' +
+              copy.destination(controller.maze.exit.x, controller.maze.exit.y)
+            }
           />
         </div>
         <div className="game-panel">
@@ -325,6 +333,12 @@ export function GameScreen({
             <section className="result">
               <h2 ref={resultHeading} tabIndex={-1}>
                 {copy.won}
+                {!session && (
+                  <Reunion
+                    characters={preferences.characters}
+                    animate={!preferences.reducedMotion}
+                  />
+                )}
               </h2>
               {session ? (
                 runError === copy.submitFailed ? (

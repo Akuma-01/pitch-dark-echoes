@@ -1,5 +1,29 @@
 # Implementation status
 
+## Gameplay upgrade, milestone 5 — Player and partner (2026-11-26)
+
+The board and legend now show a cyan walking figure and an amber partner
+with a raised hand at the exit. Steps animate from the existing movement
+snapshot. Idle breathing uses a low-frequency redraw that sleeps while the
+webview is hidden. Reduced motion shows static poses. The optional Characters
+dialog saves each appearance on the device and defaults both roles to neutral.
+
+The two figures share the exit cell on arrival. The fresh verified result
+and local Chamber victory show a short reunion. A restored result uses
+the resting pose. Verification still starts on the logical winning step.
+The board's accessible description includes the destination coordinates.
+
+**Files.** Client `game/characters.ts`, `game/GameCanvas.ts`,
+`game/usePreferences.ts`, `components/Characters.tsx`, `expanded/DailyGame.tsx`,
+`expanded/GameScreen.tsx`, `styles/global.css`; shared `copy.ts`; README,
+identity guide, browser `characters.mjs` and `identity-review.mjs`, and this report.
+
+**Verification pending.** Browser cases cover motion and static frames, separate
+appearance choices surviving reload, and fresh versus restored reunions.
+Lint, type-check, tests, build and browser execution are deferred to the combined
+pass. Judge silhouette readability and gait at actual Reddit mobile sizes there.
+Next is milestone 6, the five-minute clock, narrative and timeout/retry flow.
+
 ## Gameplay upgrade, milestone 4 — Corner mirror panels (2026-11-25)
 
 Daily generation already selected cells with exactly two open sides forming

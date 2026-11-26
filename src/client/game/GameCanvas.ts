@@ -9,6 +9,12 @@ import { expansionMs, isExpanding } from './sonarVisibility';
 import { SonarVisuals } from './SonarVisuals';
 import { drawCorridorWalls, wallFadeColors } from './corridorWalls';
 
+import {
+  CharacterPainter,
+  defaultCharacters,
+  type Characters,
+} from './characters';
+
 export function stepProgress(
   step: GameSnapshot['step'],
   now: number,
@@ -21,6 +27,7 @@ export function stepProgress(
 export class GameCanvas {
   private readonly context: CanvasRenderingContext2D | null;
   readonly visuals: SonarVisuals;
+  private readonly figures = new CharacterPainter();
   private size = 0;
   private ratio = 1;
   private panel = '';
@@ -37,7 +44,8 @@ export class GameCanvas {
   private ringWidth = 0;
   constructor(
     private readonly canvas: HTMLCanvasElement,
-    private readonly maze: Maze
+    private readonly maze: Maze,
+    private readonly characters: Characters = defaultCharacters
   ) {
     this.context = canvas.getContext('2d');
     this.visuals = new SonarVisuals(maze.width, maze.height);
@@ -220,28 +228,41 @@ export class GameCanvas {
     }
     const exitX = margin + (maze.exit.x + 0.5) * cell;
     const exitY = margin + (maze.exit.y + 0.5) * cell;
-    context.strokeStyle = this.amber;
-    context.lineWidth = 3;
-    context.beginPath();
-    context.moveTo(exitX - cell * 0.18, exitY + cell * 0.22);
-    context.lineTo(exitX - cell * 0.18, exitY - cell * 0.22);
-    context.lineTo(exitX + cell * 0.18, exitY - cell * 0.22);
-    context.lineTo(exitX + cell * 0.18, exitY + cell * 0.22);
-    context.stroke();
     const { step, position } = snapshot;
     const from = step?.from ?? position;
     const progress = stepProgress(step, now, reducedMotion);
     const x = margin + (from.x + (position.x - from.x) * progress + 0.5) * cell;
     const y = margin + (from.y + (position.y - from.y) * progress + 0.5) * cell;
-    const radius = cell * 0.15;
-    context.fillStyle = this.phosphor;
-    context.beginPath();
-    context.moveTo(x, y - radius);
-    context.lineTo(x + radius, y);
-    context.lineTo(x, y + radius);
-    context.lineTo(x - radius, y);
-    context.closePath();
-    context.fill();
+    const together = snapshot.phase === 'won' ? progress : 0;
+    const spacing = together * cell * 0.18;
+    const scale = cell * (0.046 - together * 0.007);
+    const breath = reducedMotion ? 0 : Math.sin((now * Math.PI) / 1500);
+    const walking = progress < 1 ? Math.sin(Math.PI * progress) : 0;
+    const stride = snapshot.steps % 2 === 0 ? walking : -walking;
+    this.figures.draw(
+      context,
+      exitX + spacing,
+      exitY,
+      scale,
+      this.amber,
+      this.characters.partner,
+      true,
+      0,
+      -breath,
+      0
+    );
+    this.figures.draw(
+      context,
+      x - spacing,
+      y,
+      scale,
+      this.phosphor,
+      this.characters.player,
+      false,
+      stride,
+      breath,
+      walking * (position.x - from.x)
+    );
     return progress < 1;
   }
 }

@@ -14,7 +14,8 @@
     "login": "devvit login",
     "prettier": "prettier --write .",
     "test:types": "tsc --build",
-    "test:unit": "vitest run"
+    "test:unit": "vitest run",
+    "upload": "NODE_OPTIONS=\"--dns-result-order=ipv4first --no-network-family-autoselection\" devvit upload --verbose"
   },
   "engines": {
     "node": ">=24.0.0"

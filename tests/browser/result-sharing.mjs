@@ -61,12 +61,20 @@ export async function checkResultSharing(page, url) {
         el.selectionEnd - el.selectionStart === el.value.length
     )
   );
+  const documentBounds = await page.evaluate(() => ({
+    width: document.documentElement.scrollWidth,
+    height: document.documentElement.scrollHeight,
+    viewportWidth: innerWidth,
+    viewportHeight: innerHeight,
+    sections: Array.from(document.querySelectorAll('main > *')).map((el) => [
+      el.className || el.tagName,
+      el.getBoundingClientRect().height,
+    ]),
+  }));
   assert.ok(
-    await page.evaluate(
-      () =>
-        document.documentElement.scrollWidth <= innerWidth &&
-        document.documentElement.scrollHeight <= innerHeight
-    )
+    documentBounds.width <= documentBounds.viewportWidth &&
+      documentBounds.height <= documentBounds.viewportHeight,
+    JSON.stringify(documentBounds)
   );
   console.log(
     '320 px result, comparisons, clipboard and manual copy passed; practice button bottom',

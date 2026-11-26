@@ -1,28 +1,39 @@
 import assert from 'node:assert/strict';
+import { Hono } from 'hono';
 
-export async function checkRunCountdown(server, page, url) {
+export async function checkRunCountdown(server, page, url, capture) {
   const { fixture } = await server.ssrLoadModule(
     '/@fs/' + process.cwd() + '/tests/helpers/runFixture.ts'
   );
   const { createRunRoutes } = await server.ssrLoadModule(
     '/@fs/' + process.cwd() + '/src/server/runs/runRoutes.ts'
   );
-  const f = fixture(3);
-  const api = createRunRoutes(
-    () => f.service,
-    () => 'timer-review',
-    f.now
+  const { communityRoutes } = await server.ssrLoadModule(
+    '/@fs/' + process.cwd() + '/src/server/community/routes.ts'
   );
-  const pattern = '**/api/runs/**';
+  const f = fixture(3);
+  const identity = () => 'timer-review';
+  const api = new Hono()
+    .route(
+      '/runs',
+      createRunRoutes(() => f.service, identity, f.now)
+    )
+    .route(
+      '/',
+      communityRoutes(
+        () => f.redis,
+        identity,
+        () => new Date(f.now())
+      )
+    );
+  const pattern = /\/api\/(?:community\/|runs\/|player\/|leaderboard\b)/;
   await page.route(pattern, async (route) => {
     const req = route.request();
-    const res = await api.request(
-      new URL(req.url()).pathname.slice('/api/runs'.length),
-      {
-        method: req.method(),
-        body: req.postData() ?? undefined,
-      }
-    );
+    const { pathname, search } = new URL(req.url());
+    const res = await api.request(pathname.slice('/api'.length) + search, {
+      method: req.method(),
+      body: req.postData() ?? undefined,
+    });
     await route.fulfill({
       status: res.status,
       headers: Object.fromEntries(res.headers),
@@ -49,6 +60,8 @@ export async function checkRunCountdown(server, page, url) {
     f.advance(1000);
     await page.getByRole('heading', { name: 'Time’s up' }).waitFor();
     await page.getByText(/Time survived 05:00 · Saved 1 echo/).waitFor();
+    assert.equal((await api.request('/community/map?day=today')).status, 403);
+    await capture('timeout');
     await page.getByRole('button', { name: 'Start practice' }).click();
     await timer.waitFor();
     assert.equal(await timer.innerText(), '05:00');

@@ -1,5 +1,39 @@
 # Implementation status
 
+## Gameplay upgrade, milestone 8 — Combined local verification (2026-11-26)
+
+At 568×320, the 268 px landscape control column wrapped the direction pad
+onto a second row. Its lower edge reached 326 px. The column now reserves
+296 px. The canvas also respects its slot width during a viewport resize.
+On a 320×568 phone, the verified-result actions wrapped onto two rows
+and the page measured 618 px tall. Narrow screens now use the compact
+status-screen insets and result-button padding. The existing 44 px minimum
+touch target and 48 px directional buttons are preserved.
+
+**Local checks (Node 24.18.0).**
+
+| Check | Result |
+| --- | --- |
+| `npm run lint`, `npm run test:types`, `npm run build` | Passed. Production output includes the client entry points, sonar worker and Devvit server bundle. |
+| `npm run test:unit` | 162 tests across 27 files passed. |
+| Sonar and replay accuracy fixture | Matched all 54,834 expected wall arrivals from 6,000 origins on 60 generated daily mazes. All 120 full/partial replays matched the expected outcomes. |
+| `tests/browser/ranked-controls.mjs` | Passed at eight viewport sizes, including 320×568, 360×640, 390×844 and 568×320. Touch cancellation, sliding off a button, stable control positions and ranked cancellation/retry passed. |
+| `tests/browser/map-reveal.mjs` | Passed normal, system reduced-motion and player reduced-motion scenarios. Clipboard copy, manual selection and result comparison passed at 320 px. |
+| `tests/browser/identity-review.mjs` | Passed with 20 states and 166 screenshots, including deadlines, reload, practice retry, character choices, checkpoints, verification, corridor walls, mirrors and Chamber entry. Its local screenshot gallery is in `.cache/phase7/identity/index.html`. |
+
+**Changed files.** `src/client/styles/global.css`, the browser scenarios
+`identity-review.mjs`, `result-sharing.mjs`, `run-countdown.mjs`, and this
+report. The timeout walkthrough uses one isolated store and identity for both
+run and community endpoints, and checks that an expired ranked run leaves
+the Community Map locked.
+
+**Remaining verification.** Local tests used Chromium and isolated storage.
+On the Reddit development installation, check authenticated start, first-action
+latency, suspend/resume, touch cancellation and rotation on a physical phone.
+Mobile frame rate, webview throttling and production Redis behavior remain
+unmeasured for this build. Journeys is disabled.
+
+
 ## Gameplay upgrade, milestone 7 — Mobile gameplay layout (2026-11-26)
 
 The active game puts the objective, timer and echo count above the square

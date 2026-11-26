@@ -238,6 +238,7 @@ h2 {
   }
 }
 .board {
+  max-inline-size: 100%;
   position: absolute;
   inset: 0;
   margin: auto;
@@ -402,7 +403,7 @@ h2 {
     max-inline-size: 800px;
     block-size: min(100vh, 560px);
     block-size: min(100dvh, 560px);
-    grid-template-columns: minmax(0, 1fr) minmax(268px, 0.72fr);
+    grid-template-columns: minmax(0, 1fr) minmax(296px, 0.72fr);
     grid-template-rows: auto auto minmax(min-content, 1fr);
     grid-template-areas: 'heading heading' 'hud hud' 'board controls';
     column-gap: var(--s3);
@@ -570,6 +571,22 @@ h2 {
   align-content: start;
   justify-items: stretch;
   gap: var(--s2);
+}
+@media (max-width: 400px) {
+  .status-screen {
+    padding: max(var(--s2), env(safe-area-inset-top))
+      max(var(--s2), env(safe-area-inset-right))
+      max(var(--s2), env(safe-area-inset-bottom))
+      max(var(--s2), env(safe-area-inset-left));
+  }
+  .result-actions {
+    column-gap: var(--s1);
+  }
+  .result-actions > button,
+  .copy-result > button {
+    padding-inline: var(--s2);
+    font-size: var(--text-xs);
+  }
 }
 .result-map {
   gap: var(--s1);

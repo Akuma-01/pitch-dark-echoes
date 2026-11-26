@@ -30,6 +30,13 @@ async function capture(name) {
     await page.emulateMedia({ colorScheme: scheme });
     for (const [width, height] of [
       [320, 568],
+      ...(name === 'playing'
+        ? [
+            [360, 640],
+            [390, 844],
+            [568, 320],
+          ]
+        : []),
       [375, 667],
       [430, 932],
       [1280, 800],
@@ -219,7 +226,7 @@ try {
   await page.getByRole('heading', { name: 'Attempt ended' }).waitFor();
   await capture('unfinished');
   await checkUnlockedChamber(server, page, url, capture);
-  await checkRunCountdown(server, page, url);
+  await checkRunCountdown(server, page, url, capture);
   assert.deepEqual(failures, []);
   const sections = states.map(
     ({ name, files }) =>
@@ -244,13 +251,15 @@ try {
   );
   await writeFile(
     output + '/index.html',
-    '<!doctype html><html lang="en"><meta charset="utf-8"><title>Pitch Dark — local review</title><style>body{font:16px system-ui;margin:2rem}section div{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1rem}img{width:100%;max-height:180px;object-fit:contain;object-position:top left}a{overflow-wrap:anywhere}</style><h1>Local Chromium identity review</h1><p>Light and dark host preferences at 320, 375, 430 and 1280 CSS pixels. Chamber captures use ranked runs verified in an isolated test store. Select a capture for its full size.</p>' +
+    '<!doctype html><html lang="en"><meta charset="utf-8"><title>Pitch Dark — local review</title><style>body{font:16px system-ui;margin:2rem}section div{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1rem}img{width:100%;max-height:180px;object-fit:contain;object-position:top left}a{overflow-wrap:anywhere}</style><h1>Local Chromium identity review</h1><p>Light and dark host preferences at 320, 375, 430 and 1280 CSS pixels, with additional gameplay captures at 360×640, 390×844 and 568×320. Chamber captures use ranked runs verified in an isolated test store. Select a capture for its full size.</p>' +
       sections.join('') +
       '</html>'
   );
   console.log(
     states.length +
-      ' states × 8 configurations passed. Review ' +
+      ' states, ' +
+      states.reduce((total, state) => total + state.files.length, 0) +
+      ' captures passed. Review ' +
       output +
       '/index.html'
   );

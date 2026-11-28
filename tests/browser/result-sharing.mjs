@@ -10,7 +10,13 @@ export async function checkResultSharing(page, url) {
   const duration = [Math.floor(seconds / 60), seconds % 60]
     .map((n) => String(n).padStart(2, '0'))
     .join(':');
-  const expected = `Pitch Dark: Echoes — ${run.challenge.challenge.utcDate} UTC\nRanked escape\nEchoes: ${sonarPulses} · Collisions: ${collisions}\nEcho cost: ${effectiveEchoCost} · Time: ${duration}`;
+  const difficulty = { easy: 'Easy', medium: 'Medium', hard: 'Hard' }[
+    run.challenge.challenge.difficulty
+  ];
+  const expected = `Pitch Dark: Echoes — The Search
+${run.challenge.challenge.utcDate} UTC · Ranked${difficulty ? ' · ' + difficulty : ''}
+I found my fictional soulmate in ${duration} using ${sonarPulses} ${sonarPulses === 1 ? 'echo' : 'echoes'}.
+Echo cost: ${effectiveEchoCost} · Collisions: ${collisions}`;
   await page.setViewportSize({ width: 320, height: 568 });
   const practice = await page
     .getByRole('button', { name: 'Start practice' })

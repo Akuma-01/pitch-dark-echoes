@@ -1,6 +1,6 @@
 // Invoke with a Playwright Page on a fresh local preview installation.
 import assert from 'node:assert/strict';
-import { checkPracticeDifficulty } from './difficulty.mjs';
+import { checkPracticeReplay } from './difficulty.mjs';
 
 export async function checkRankedControls(page) {
   await page.goto('/game.html');
@@ -182,8 +182,8 @@ if (import.meta.main) {
     await page.getByRole('button', { name: 'Start practice' }).waitFor();
     const { run } = await (await page.request.get('/api/runs/active')).json();
     assert.equal(run.status, 'rejected');
-    await checkPracticeDifficulty(page);
-    console.log('Ranked controls and practice difficulty checks passed.');
+    await checkPracticeReplay(page, run);
+    console.log('Ranked controls and daily practice replay checks passed.');
   } finally {
     await browser.close();
   }

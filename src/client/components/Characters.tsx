@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { copy } from '../../shared/copy';
 import {
   appearances,
@@ -44,17 +43,12 @@ export function Figure({
 export function CharacterPicker({
   characters,
   select,
-  label = copy.characters,
-  children,
 }: {
-  label?: string;
-  children?: ReactNode;
   characters: Characters;
   select: (role: CharacterRole, value: Appearance) => void;
 }) {
   return (
-    <CommunityDialog label={label}>
-      {children}
+    <CommunityDialog label={copy.characters}>
       {(['player', 'partner'] as const).map((role) => (
         <fieldset key={role} className="character-choices">
           <legend>{copy[role]}</legend>

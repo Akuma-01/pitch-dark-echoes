@@ -273,7 +273,7 @@ export function GameScreen({
     >
       <header className="game-header">
         <div>
-          <h1>{copy.titleMain}</h1>
+          <h1>{session ? copy.searchTitle : copy.titleMain}</h1>
           <p>
             {label ?? copy.prototype}
             {controller.maze.difficulty && (

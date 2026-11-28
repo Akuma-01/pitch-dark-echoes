@@ -1,6 +1,5 @@
 import { expect, it } from 'vitest';
 import {
-  generatePractice,
   chooseDifficulty,
   generateChallenge,
 } from '../../src/server/challenge/generateChallenge';
@@ -30,20 +29,15 @@ const secret = 'fixture-for-v4';
 const date = '2027-02-01';
 const daily = generateChallenge(date, secret, 2);
 
-it('pins one published v4 layout and all three practice profiles', () => {
-  expect([
-    daily.challenge.layoutHash,
-    ...difficulties.map(
-      (difficulty) => generatePractice(daily, difficulty).challenge.layoutHash
-    ),
-  ]).toMatchInlineSnapshot(`
-    [
-      "d0ee0ef05af68169e9714ffb0d255cb524d66aea92d021bbbe73dbbecf500255",
-      "d4bfcf4f18710c968a1823768f898a97d68587d396f539081ecb755f065d9d20",
-      "363b7f497a7af1ae21d9e9ee2bed4377e4b1594af7128e2bae5a229241328671",
-      "f0e3161dbb5276060fdab121b3e684c85c6d4b5f1222b6bc27b973176d7ab902",
-    ]
-  `);
+const profileDates = {
+  easy: '2027-02-05',
+  medium: '2027-02-03',
+  hard: date,
+} as const;
+it('pins the original published v4 layout', () => {
+  expect(daily.challenge.layoutHash).toBe(
+    'd0ee0ef05af68169e9714ffb0d255cb524d66aea92d021bbbe73dbbecf500255'
+  );
 });
 
 it('publishes deterministic, solvable weighted puzzles across two years', () => {
@@ -87,7 +81,9 @@ it('publishes deterministic, solvable weighted puzzles across two years', () => 
 it.each(difficulties)(
   'uses the %s sonar profile in replay, live play and wall rendering',
   (difficulty) => {
-    const maze = decodeMaze(generatePractice(daily, difficulty).maze);
+    const maze = decodeMaze(
+      generateChallenge(profileDates[difficulty], secret, 2).maze
+    );
     const rules = gameplayRules(maze);
     let now = 0;
     const game = new GameController(maze, () => now);
@@ -156,6 +152,10 @@ it.each(difficulties)(
 
 it('keeps ranked difficulty authoritative and validates practice retries against the published daily', async () => {
   const f = fixture();
+  Object.assign(
+    f.challenge,
+    generateChallenge(f.challenge.challenge.utcDate, secret, 2)
+  );
   const api = createRunRoutes(
     () => f.service,
     () => 'player',
@@ -166,20 +166,17 @@ it('keeps ranked difficulty authoritative and validates practice retries against
       method: 'POST',
       body: JSON.stringify({ mode, requestId, difficulty }),
     });
-  expect((await start('practice', 'p', 'hard')).status).toBe(409);
+  expect((await start('practice', 'p')).status).toBe(409);
+  expect((await start('practice', 'p', 'hard')).status).toBe(400);
   expect((await start('ranked', 'r', 'easy')).status).toBe(400);
   expect((await start('practice', 'p', 'invalid')).status).toBe(400);
   const ranked = await (await start('ranked', 'r')).json();
   await f.service.abandon('player', ranked.runId);
-  const practice = await (await start('practice', 'p', 'hard')).json();
-  expect(practice.challenge.maze.difficulty).toBe('hard');
-  expect(practice.challenge.challenge.id).not.toBe(
-    ranked.challenge.challenge.id
-  );
-  expect((await (await start('practice', 'p', 'hard')).json()).runId).toBe(
-    practice.runId
-  );
-  expect((await start('practice', 'p', 'easy')).status).toBe(409);
+  const practice = await (await start('practice', 'p')).json();
+  expect(practice.runId).not.toBe(ranked.runId);
+  expect(practice.challenge).toEqual(ranked.challenge);
+  expect(await (await start('practice', 'p')).json()).toEqual(practice);
+  expect((await start('practice', 'p', 'easy')).status).toBe(400);
   await f.service.sync('player', {
     runId: practice.runId,
     sequence: 1,
@@ -190,6 +187,9 @@ it('keeps ranked difficulty authoritative and validates practice retries against
   expect(resumed.expiresAtMs - resumed.firstActionAtMs!).toBe(300000);
   f.advance(300000);
   expect((await f.service.active('player')).run?.status).toBe('expired');
+  const again = await (await start('practice', 'again')).json();
+  expect(again.runId).not.toBe(practice.runId);
+  expect(again.challenge).toEqual(ranked.challenge);
   expect(f.redis.values.has('community:1:index')).toBe(false);
   expect((await start('ranked', 'second')).status).toBe(409);
 });

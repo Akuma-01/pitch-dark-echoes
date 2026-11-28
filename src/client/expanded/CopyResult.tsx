@@ -12,14 +12,7 @@ export function CopyResult({
   const [copied, setCopied] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
-  const text = copy.shareResult(
-    result.challengeId.split(':')[0]!,
-    mode,
-    result.sonarPulses,
-    result.collisions,
-    result.effectiveEchoCost,
-    result.completionTimeMs
-  );
+  const text = copy.shareResult(result, mode);
   async function copyText() {
     try {
       await navigator.clipboard.writeText(text);

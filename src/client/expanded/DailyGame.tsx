@@ -21,17 +21,11 @@ import { RunRequestError, RunSession, runRequest } from '../game/RunSession';
 
 import { RunClock } from '../game/RunClock';
 import { validateActions } from '../../shared/runs/actions';
-import {
-  difficulties,
-  gameConfig,
-  gameplayRules,
-  type Difficulty,
-} from '../../shared/config/gameConfig';
+import { gameConfig, gameplayRules } from '../../shared/config/gameConfig';
 
 export function DailyGame() {
   const [day, setDay] = useState<string>();
   const [daily, setDaily] = useState<DailyChallenge>();
-  const [practice, setPractice] = useState<Difficulty>();
   const preferences = usePreferences();
   const pendingMapReveal = useRef(false);
   // Restored terminal results arrive through /active, independently of this callback.
@@ -139,7 +133,6 @@ export function DailyGame() {
           mode,
           requestId: startId,
           ...(mode === 'ranked' && daily ? { expectedDailyId: daily.id } : {}),
-          ...(mode === 'practice' && practice ? { difficulty: practice } : {}),
         },
         clock
       );
@@ -207,11 +200,11 @@ export function DailyGame() {
       <h1>
         {run
           ? run.status === 'verified'
-            ? copy.won
+            ? copy.exitReached
             : timedOut
               ? copy.timeUp
               : copy.runEnded
-          : copy.titleMain}
+          : copy.gameTitle}
         {run?.status === 'verified' && (
           <Reunion
             characters={preferences.characters}
@@ -221,7 +214,9 @@ export function DailyGame() {
           />
         )}
       </h1>
-      {!run && <p>{copy.objective}</p>}
+      {!run && (
+        <p>{daily?.difficulty ? copy.timedObjective : copy.objective}</p>
+      )}
       {!ready && !error && <p role="status">{copy.loading}</p>}
       {error && (
         <>
@@ -241,10 +236,7 @@ export function DailyGame() {
           {run && (
             <section>
               <p className="muted">
-                {copy.datedTitle(
-                  run.challenge.challenge.title,
-                  run.challenge.challenge.utcDate
-                )}
+                {copy.searchDate(run.challenge.challenge.utcDate)}
               </p>
               <p>
                 {run.mode === 'practice'
@@ -282,13 +274,7 @@ export function DailyGame() {
           )}
           {available && (
             <>
-              <p>
-                {daily
-                  ? copy.datedTitle(daily.title, daily.utcDate)
-                  : day
-                    ? copy.datedTitle(copy.dailyTitle, day)
-                    : copy.dailyTitle}
-              </p>
+              <p>{copy.searchDate(daily?.utcDate ?? day)}</p>
               {daily?.difficulty && (
                 <p>
                   {copy.difficultyLabels[daily.difficulty]} —{' '}
@@ -312,33 +298,7 @@ export function DailyGame() {
             <CharacterPicker
               characters={preferences.characters}
               select={preferences.selectCharacter}
-              label={available ? copy.characters : copy.practiceSetup}
-            >
-              {!available && (
-                <label className="practice-difficulty">
-                  {copy.practiceDifficulty}
-                  <select
-                    disabled={starting}
-                    value={practice ?? ''}
-                    onChange={(event) => {
-                      setPractice(
-                        difficulties.find(
-                          (value) => value === event.target.value
-                        )
-                      );
-                      setStartId(crypto.randomUUID());
-                    }}
-                  >
-                    <option value="">{copy.dailyLayout}</option>
-                    {difficulties.map((value) => (
-                      <option key={value} value={value}>
-                        {copy.difficultyLabels[value]}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-            </CharacterPicker>
+            />
           </div>
           {run && (
             <CommunityResults

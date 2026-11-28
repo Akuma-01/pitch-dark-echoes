@@ -145,17 +145,3 @@ function profileChallenge(
   }
   throw new Error('No generation attempts configured.');
 }
-
-export function generatePractice(
-  daily: ChallengeResponse,
-  difficulty: Difficulty
-): ChallengeResponse {
-  const date = daily.challenge.utcDate;
-  // The published digest seeds unranked variants without reading an app secret again.
-  return profileChallenge(
-    date,
-    challengeId(date, 2) + ':practice:' + difficulty,
-    daily.challenge.layoutHash,
-    difficulty
-  );
-}

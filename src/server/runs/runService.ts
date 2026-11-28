@@ -1,4 +1,4 @@
-import { generatePractice, layoutHash } from '../challenge/generateChallenge';
+import { layoutHash } from '../challenge/generateChallenge';
 import { createHash, randomUUID } from 'node:crypto';
 import {
   decodeMaze,
@@ -19,11 +19,7 @@ import type {
   RunMode,
   SyncRequest,
 } from '../../shared/runs/types';
-import {
-  gameplayRules,
-  gameConfig,
-  type Difficulty,
-} from '../../shared/config/gameConfig';
+import { gameplayRules, gameConfig } from '../../shared/config/gameConfig';
 import type { RunStore, StoredRun, UserRuns } from './runStore';
 
 export type RunStartStage = 'challenge.resolve' | 'run.persist';
@@ -155,24 +151,16 @@ export class RunService {
     mode: RunMode,
     requestId: string,
     reportStage?: (stage: RunStartStage) => void,
-    practiceDifficulty?: Difficulty,
     expectedDailyId?: string
   ): Promise<PublicRun> {
     reportStage?.('challenge.resolve');
-    if (mode === 'ranked' && practiceDifficulty !== undefined)
-      throw new RunError(
-        'Ranked difficulty is assigned by the daily challenge.'
-      );
     const challenge = await this.daily(),
       now = this.now();
     reportStage?.('run.persist');
     return this.store.change(user, (state) => {
       expire(state, now);
       if (state.current?.startRequestId === requestId) {
-        if (
-          state.current.mode !== mode ||
-          state.current.practiceDifficulty !== practiceDifficulty
-        )
+        if (state.current.mode !== mode)
           throw new RunError('Start identifier was reused.', 409);
         return publicRun(state.current);
       }
@@ -198,10 +186,7 @@ export class RunService {
         expiresAtMs: now + gameConfig.run.maxDurationMs,
         sequence: 0,
         actions: [],
-        ...(practiceDifficulty ? { practiceDifficulty } : {}),
-        challenge: practiceDifficulty
-          ? generatePractice(challenge, practiceDifficulty)
-          : challenge,
+        challenge,
         receipts: [],
       };
       state.current = run;

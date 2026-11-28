@@ -1,4 +1,3 @@
-import type { Difficulty } from '../../shared/config/gameConfig';
 import {
   contribute,
   dayKey,
@@ -16,7 +15,6 @@ import type {
 export type StoredRun = PublicRun & {
   userId: string;
   startRequestId: string;
-  practiceDifficulty?: Difficulty;
   receipts: { sequence: number; batchId: string; digest: string }[];
   submissionDigest?: string;
   timeoutRecorded?: true;

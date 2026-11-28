@@ -1,5 +1,30 @@
 # Implementation status
 
+## Phase C — The Search narrative (2026-11-28)
+
+The Reddit entry and daily lobby introduce Pitch Dark: Echoes and The Search. The individual HUD identifies the mode, whether the run is ranked or practice, and its published difficulty when available. The lobby gives the five-minute objective for difficulty-based dailies. The verified finish names the partner; timed-out and verified runs each have five possible lines, selected by run ID so reopening a result keeps the same message.
+
+Copy result now describes finding the fictional soulmate and includes the saved UTC challenge date, ranked or unranked status, elapsed time, echoes, collisions and effective echo cost. A result with a saved difficulty includes it. Historical results can still be shared without one. The message uses the existing clipboard button and manual-copy fallback. The published puzzle data, historical title fields and server validation are unchanged.
+
+**Files for this phase.** `src/shared/copy.ts`, `src/client/inline/InlineApp.tsx`, `src/client/expanded/DailyGame.tsx`, `src/client/expanded/GameScreen.tsx`, `src/client/expanded/CopyResult.tsx`, `src/client/styles/global.css`, `tests/unit/resultCopy.test.ts`, `tests/browser/map-reveal.mjs`, `tests/browser/result-sharing.mjs` and this status file. The daily-practice change below is also in the working tree.
+
+**Verification.** Type-check, lint, all 175 unit/integration tests and the production build passed. Copy tests cover both run modes, historical and difficulty-based results, singular and plural echo counts and repeatable outcome messages. Local Chromium passed the 20-state walkthrough (166 captures), plus the Community Map and sharing scenarios with normal and reduced motion. At 320 × 568 the lobby and verified result fit after applying the existing 28 px heading token.
+
+**Manual playtest.** Open the local inline preview, enter The Search and finish a daily run. Use Copy result to compare the message with the displayed stats, then replay the maze in practice and check its unranked label. Physical Reddit WebView verification remains pending. Phase D is the difficulty-weighted Reunion unlock.
+
+
+## Daily practice replay (2026-11-28)
+
+After today’s ranked attempt ends, **Start practice** opens a fresh unranked run on the exact published ranked challenge. Each retry uses the same maze, difficulty, mirrors, echo rules and time limit. Each practice run has its own ID and checkpoints. The daily ranked receipt and community aggregates are preserved even when the player finishes faster in practice. Tomorrow’s maze becomes eligible for practice after tomorrow’s ranked attempt ends.
+
+This supersedes the selectable practice variants described in the Phase B history below. New start requests reject difficulty overrides. Runs saved by earlier builds still resume from their stored maze. No Redis migration or new Devvit API is needed.
+
+**Files changed.** Removed the variant generator and start parameter in `generateChallenge.ts`, `runRoutes.ts`, `runService.ts` and `runStore.ts`. Simplified `DailyGame.tsx`, `Characters.tsx`, `global.css` and the shared copy. Updated the difficulty and run-service unit tests and the difficulty and ranked-controls browser scenarios.
+
+**Verification.** All 174 tests passed across 28 files. Lint, TypeScript and the production build passed. The local Chromium walkthrough compared the entire ranked and practice challenges, reloaded a checkpointed practice run and checked the controls on mobile. Tests used local storage fixtures. Live Reddit WebView verification remains pending.
+
+**Manual playtest.** In the local preview, end a ranked attempt, select Start practice, send an echo and reload. Check the same maze and difficulty, a resumed practice timer and the unranked label. Phase C narrative integration is next.
+
 ## The Search and The Reunion — Phase B difficulty (2026-11-27)
 
 New daily slots from 2026-11-27 UTC use generator v2 and rules v4. An existing publication always wins, even on or after that date. The server draws difficulty from a separate secret-keyed input, then retries layouts at that difficulty. Everyone on a published puzzle gets the same pinned profile. Independent daily draws allow sequences of three or more. Generator v1 and historical rules v1–v3 retain their layout hashes, scoring and clock behavior.

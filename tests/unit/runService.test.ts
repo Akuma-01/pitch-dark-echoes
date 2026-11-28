@@ -125,9 +125,20 @@ describe('run issuance, checkpointing and verification', () => {
     f.advance(1000);
     expect(await f.service.submit('a', run.runId, winning)).toEqual(verified);
     await expect(f.service.submit('a', run.runId, [])).rejects.toThrow('ended');
+    const communityBefore = [...f.redis.values].filter(([key]) =>
+      key.startsWith('community:')
+    );
     const practice = await f.service.start('a', 'practice', 'practice');
-    f.advance(10000);
-    await f.service.submit('a', practice.runId, winning);
+    expect(practice.challenge).toEqual(run.challenge);
+    f.advance(6000);
+    const finish = await f.service.submit('a', practice.runId, winning);
+    expect(finish.status).toBe('verified');
+    expect(finish.result!.completionTimeMs).toBeLessThan(
+      verified.result!.completionTimeMs
+    );
+    expect(
+      [...f.redis.values].filter(([key]) => key.startsWith('community:'))
+    ).toEqual(communityBefore);
     const stored = JSON.parse([...f.redis.values.values()][0]!);
     expect(stored.ranked[run.challenge.challenge.id].result).toEqual(
       verified.result

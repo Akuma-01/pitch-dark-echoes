@@ -191,19 +191,6 @@ h2 {
 .exit-icon {
   color: var(--amber);
 }
-.practice-difficulty {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s2);
-}
-.practice-difficulty select {
-  padding-inline: var(--s2);
-  min-height: 44px;
-  color: var(--phosphor);
-  background: var(--panel);
-  border: 1px solid currentColor;
-  font: inherit;
-}
 .character-choices {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -592,6 +579,9 @@ h2 {
   gap: var(--s2);
 }
 @media (max-width: 400px) {
+  .status-screen h1 {
+    font-size: var(--text-xl);
+  }
   .status-screen {
     padding: max(var(--s2), env(safe-area-inset-top))
       max(var(--s2), env(safe-area-inset-right))

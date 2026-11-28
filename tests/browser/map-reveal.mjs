@@ -46,13 +46,13 @@ try {
         ).json();
         await page.goto(url + 'splash.html');
         await page
-          .getByText('Daily echoes · ' + preview.today + ' UTC', {
+          .getByText('The Search · ' + preview.today + ' UTC', {
             exact: true,
           })
           .waitFor();
         await page.getByRole('button', { name: 'Enter the maze' }).click();
         await page
-          .getByText('Daily echoes · ' + preview.today + ' UTC', {
+          .getByText('The Search · ' + preview.today + ' UTC', {
             exact: true,
           })
           .waitFor();
@@ -75,6 +75,9 @@ try {
           .getByRole('button', { name: 'Close' })
           .click();
       }
+      await page
+        .getByRole('heading', { name: 'The Search', exact: true })
+        .waitFor();
       const { run } = await (
         await page.request.get(url + 'api/runs/active')
       ).json();

@@ -12,15 +12,13 @@ export function InlineApp() {
   return (
     <main className="screen inline">
       <header>
-        <h1>{copy.titleMain}</h1>
-        <p className="muted">
-          {day ? copy.datedTitle(copy.dailyTitle, day) : copy.dailyTitle}
-        </p>
+        <h1>{copy.gameTitle}</h1>
+        <p className="muted">{copy.searchDate(day)}</p>
       </header>
       <SignalMark />
       <div className="entry">
         <p>
-          {copy.objective} {copy.enterHelp}
+          {copy.objective} {copy.searchIntro}
         </p>
         <button
           className="primary"

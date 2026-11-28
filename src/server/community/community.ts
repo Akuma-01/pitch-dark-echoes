@@ -1,3 +1,4 @@
+import type { Difficulty } from '../../shared/config/gameConfig';
 import { gameConfig } from '../../shared/config/gameConfig';
 import type { VerifiedResult } from '../../shared/runs/types';
 import type { UserRuns } from '../runs/runStore';
@@ -16,6 +17,8 @@ export type Index = {
   dates: Record<string, { count: number; discoveries: number }>;
 };
 export type Day = {
+  challengeId?: string;
+  difficulty?: Difficulty;
   walls: Record<string, number>;
   cells: Record<string, number>;
   players: Standing[];
@@ -50,7 +53,15 @@ function increment(counts: Record<string, number>, key: string) {
 }
 export function contribute(index: Index, day: Day, result: VerifiedResult) {
   const { userId, effectiveEchoCost, sonarPulses, completionTimeMs } = result;
+  if (day.challengeId && day.challengeId !== result.challengeId)
+    throw new Error('Community day challenge mismatch.');
   if (day.players.some((player) => player.userId === userId)) return;
+  if (result.difficulty) {
+    if (!day.challengeId && day.players.length)
+      throw new Error('Community day already has historical standings.');
+    day.challengeId = result.challengeId;
+    day.difficulty = result.difficulty;
+  }
   for (const wall of new Set(result.imprintedWallIds))
     increment(day.walls, wall);
   for (const cell of new Set(result.walkedCellIds)) increment(day.cells, cell);

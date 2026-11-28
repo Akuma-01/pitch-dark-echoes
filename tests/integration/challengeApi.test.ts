@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { generateChallenge } from '../../src/server/challenge/generateChallenge';
 import { decodeMaze } from '../../src/shared/challenge/dailyChallenge';
 const mocks = vi.hoisted(() => ({
   records: new Map<string, string>(),
@@ -47,6 +48,21 @@ describe('daily challenge API', () => {
     expect(JSON.stringify(data)).not.toContain('test-only-secret-api');
     expect(JSON.stringify(data)).not.toContain('seed');
     expect(mocks.secret).toHaveBeenCalledWith('MAZE_SEED_SECRET');
+  });
+  it('previews the published difficulty without maze cells and preserves a previously published v1 slot', async () => {
+    const date = '2026-11-27';
+    vi.setSystemTime(new Date(date + 'T00:00:00Z'));
+    const summary = await (
+      await app.request('/api/challenge?view=summary')
+    ).json();
+    const full = await (await app.request('/api/challenge')).json();
+    expect(summary).toEqual(full.challenge);
+    expect(summary.id).toBe(date + ':v2');
+    expect(summary.difficulty).toBe(full.maze.difficulty);
+    expect(summary).not.toHaveProperty('maze');
+    const legacy = generateChallenge(date, 'previously-published-fixture');
+    mocks.records.set('challenges:daily:1' + date, JSON.stringify(legacy));
+    expect(await (await app.request('/api/challenge')).json()).toEqual(legacy);
   });
   it('fails closed on missing secret, with a fixed server diagnostic and safe client error', async () => {
     mocks.secret.mockResolvedValue(undefined);

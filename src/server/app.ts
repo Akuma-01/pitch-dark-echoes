@@ -42,13 +42,12 @@ app.get('/api/bootstrap', (c) =>
 app.get('/api/challenge', async (c) => {
   c.header('Cache-Control', 'no-store');
   try {
-    return c.json(
-      await getDailyChallenge(
-        redis,
-        () => settings.get('MAZE_SEED_SECRET'),
-        new Date()
-      )
+    const daily = await getDailyChallenge(
+      redis,
+      () => settings.get('MAZE_SEED_SECRET'),
+      new Date()
     );
+    return c.json(c.req.query('view') === 'summary' ? daily.challenge : daily);
   } catch (error) {
     // Fixed configuration message only; platform exceptions may contain private details.
     if (error instanceof ChallengeConfigurationError)

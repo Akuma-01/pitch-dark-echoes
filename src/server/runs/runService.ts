@@ -1,4 +1,4 @@
-import { layoutHash } from '../challenge/generateChallenge';
+import { generatePractice, layoutHash } from '../challenge/generateChallenge';
 import { createHash, randomUUID } from 'node:crypto';
 import {
   decodeMaze,
@@ -19,7 +19,11 @@ import type {
   RunMode,
   SyncRequest,
 } from '../../shared/runs/types';
-import { gameConfig } from '../../shared/config/gameConfig';
+import {
+  gameplayRules,
+  gameConfig,
+  type Difficulty,
+} from '../../shared/config/gameConfig';
 import type { RunStore, StoredRun, UserRuns } from './runStore';
 
 export type RunStartStage = 'challenge.resolve' | 'run.persist';
@@ -38,6 +42,7 @@ function runMaze(run: StoredRun) {
   if (
     maze.challengeId !== metadata.id ||
     maze.generatorVersion !== metadata.generatorVersion ||
+    maze.difficulty !== metadata.difficulty ||
     maze.width !== metadata.width ||
     maze.height !== metadata.height ||
     layoutHash(maze) !== metadata.layoutHash
@@ -54,7 +59,7 @@ function timedOutResult(run: StoredRun, value: unknown): PublicRun {
       if (
         isPrefix(expand(run.actions), expand(actions)) &&
         replay(runMaze(run), actions).minimumTimeMs <=
-          gameConfig.run.challengeDurationMs
+          gameplayRules(run.challenge.maze).challengeDurationMs
       ) {
         run.actions = actions;
         run.timeoutRecorded = true;
@@ -149,19 +154,33 @@ export class RunService {
     user: string,
     mode: RunMode,
     requestId: string,
-    reportStage?: (stage: RunStartStage) => void
+    reportStage?: (stage: RunStartStage) => void,
+    practiceDifficulty?: Difficulty,
+    expectedDailyId?: string
   ): Promise<PublicRun> {
     reportStage?.('challenge.resolve');
+    if (mode === 'ranked' && practiceDifficulty !== undefined)
+      throw new RunError(
+        'Ranked difficulty is assigned by the daily challenge.'
+      );
     const challenge = await this.daily(),
       now = this.now();
     reportStage?.('run.persist');
     return this.store.change(user, (state) => {
       expire(state, now);
       if (state.current?.startRequestId === requestId) {
-        if (state.current.mode !== mode)
+        if (
+          state.current.mode !== mode ||
+          state.current.practiceDifficulty !== practiceDifficulty
+        )
           throw new RunError('Start identifier was reused.', 409);
         return publicRun(state.current);
       }
+      if (
+        expectedDailyId !== undefined &&
+        expectedDailyId !== challenge.challenge.id
+      )
+        throw new RunError('The daily challenge has changed.', 409);
       if (state.current?.status === 'active')
         throw new RunError('Resume or end the active run first.', 409);
       const previous = state.ranked[challenge.challenge.id];
@@ -179,7 +198,10 @@ export class RunService {
         expiresAtMs: now + gameConfig.run.maxDurationMs,
         sequence: 0,
         actions: [],
-        challenge,
+        ...(practiceDifficulty ? { practiceDifficulty } : {}),
+        challenge: practiceDifficulty
+          ? generatePractice(challenge, practiceDifficulty)
+          : challenge,
         receipts: [],
       };
       state.current = run;
@@ -214,7 +236,7 @@ export class RunService {
       )
         throw new RunError('Checkpoint sequence rejected.', 409);
       const firstTimedAction =
-        run.challenge.maze.rulesVersion === 3 &&
+        (run.challenge.maze.rulesVersion ?? 1) >= 3 &&
         run.firstActionAtMs === undefined;
       if (firstTimedAction && checked.count !== 1)
         throw new RunError('Checkpoint the first action separately.', 409);
@@ -225,7 +247,8 @@ export class RunService {
       const verified = replay(runMaze(run), actions);
       if (firstTimedAction) {
         run.firstActionAtMs = now;
-        run.expiresAtMs = now + gameConfig.run.challengeDurationMs;
+        run.expiresAtMs =
+          now + gameplayRules(run.challenge.maze).challengeDurationMs;
       }
       if (
         verified.minimumTimeMs >
@@ -254,7 +277,7 @@ export class RunService {
         return publicRun(run);
       if (run.status !== 'active') throw new RunError('Run has ended.', 409);
       if (
-        run.challenge.maze.rulesVersion === 3 &&
+        (run.challenge.maze.rulesVersion ?? 1) >= 3 &&
         run.firstActionAtMs === undefined
       )
         throw new RunError('First action has not been recorded.', 409);
@@ -274,6 +297,7 @@ export class RunService {
         run.result = {
           userId: user,
           challengeId: run.challenge.challenge.id,
+          ...(maze.difficulty ? { difficulty: maze.difficulty } : {}),
           sonarPulses: verified.sonarPulses,
           collisions: verified.collisions,
           effectiveEchoCost: verified.effectiveEchoCost,

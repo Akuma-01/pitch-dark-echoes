@@ -1,3 +1,4 @@
+import { isDifficulty, dailyV2 } from '../config/gameConfig';
 import { cellId, directions, offsets, wallId } from './mazeIds';
 import type {
   CellPosition,
@@ -29,6 +30,7 @@ type Metadata = Pick<
   | 'challengeId'
   | 'generatorVersion'
   | 'rulesVersion'
+  | 'difficulty'
   | 'width'
   | 'height'
   | 'start'
@@ -64,6 +66,7 @@ function metadata(maze: Maze): Metadata {
     ...(maze.rulesVersion === undefined
       ? {}
       : { rulesVersion: maze.rulesVersion }),
+    ...(maze.difficulty ? { difficulty: maze.difficulty } : {}),
     width: maze.width,
     height: maze.height,
     start: { ...maze.start },
@@ -98,9 +101,21 @@ export function validateCompactMaze(maze: CompactMaze): void {
     maze.rulesVersion !== undefined &&
     maze.rulesVersion !== 1 &&
     maze.rulesVersion !== 2 &&
-    maze.rulesVersion !== 3
+    maze.rulesVersion !== 3 &&
+    maze.rulesVersion !== 4
   )
     throw new Error('Unsupported maze rules version.');
+  if (maze.rulesVersion === 4) {
+    if (
+      maze.generatorVersion !== 2 ||
+      !isDifficulty(maze.difficulty) ||
+      maze.width !== dailyV2.profiles[maze.difficulty].width ||
+      maze.height !== dailyV2.profiles[maze.difficulty].height
+    )
+      throw new Error('Invalid maze difficulty profile.');
+  } else if (maze.difficulty !== undefined || maze.generatorVersion === 2) {
+    throw new Error('Unexpected maze difficulty revision.');
+  }
   const size = maze.width * maze.height;
   if (
     !Number.isSafeInteger(maze.width) ||

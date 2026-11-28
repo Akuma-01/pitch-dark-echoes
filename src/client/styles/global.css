@@ -191,6 +191,19 @@ h2 {
 .exit-icon {
   color: var(--amber);
 }
+.practice-difficulty {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.practice-difficulty select {
+  padding-inline: var(--s2);
+  min-height: 44px;
+  color: var(--phosphor);
+  background: var(--panel);
+  border: 1px solid currentColor;
+  font: inherit;
+}
 .character-choices {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -238,6 +251,9 @@ h2 {
   }
 }
 .board {
+  /* Keep the previous backing size inside the slot until ResizeObserver runs. */
+  max-block-size: 100%;
+  object-fit: contain;
   max-inline-size: 100%;
   position: absolute;
   inset: 0;
@@ -381,6 +397,9 @@ h2 {
   width: 64px;
 }
 @media (max-width: 430px) and (max-height: 620px) {
+  .status-screen > .signal-mark {
+    width: var(--s8);
+  }
   .status-screen:has(> .signal-mark) {
     row-gap: var(--s2);
   }

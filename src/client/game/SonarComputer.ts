@@ -1,5 +1,5 @@
 import { toCompactMaze, type Maze } from '../../shared/maze/compactMaze';
-import { gameConfig } from '../../shared/config/gameConfig';
+import { gameplayRules } from '../../shared/config/gameConfig';
 import { traceSonar, type SonarResult } from '../../shared/sonar/traceSonar';
 import type { CellPosition } from '../../shared/types/maze';
 import type { SonarReply, SonarRequest } from './sonarWorkerProtocol';
@@ -18,6 +18,7 @@ export class SonarComputer {
   private pending: { id: number; origin: CellPosition } | undefined;
   private cached: { origin: CellPosition; result: SonarResult } | undefined;
   private sequence = 0;
+  private readonly range: number;
   constructor(
     private readonly maze: Maze,
     create: () => SonarWorkerPort = () =>
@@ -25,6 +26,7 @@ export class SonarComputer {
         type: 'module',
       })
   ) {
+    this.range = gameplayRules(maze).sonarRangeCells;
     try {
       this.worker = create();
       this.worker.onmessage = (event) => {
@@ -55,7 +57,7 @@ export class SonarComputer {
       this.worker.postMessage({
         type: 'trace',
         ...this.pending,
-        range: gameConfig.sonarRangeCells,
+        range: this.range,
       });
     } catch {
       this.dispose();
@@ -70,7 +72,7 @@ export class SonarComputer {
     // Never delay activation or step-zero reveals to await a worker.
     return this.matches(origin)
       ? this.cached!.result
-      : traceSonar(this.maze, origin, gameConfig.sonarRangeCells);
+      : traceSonar(this.maze, origin, this.range);
   }
   dispose(): void {
     if (this.worker) {

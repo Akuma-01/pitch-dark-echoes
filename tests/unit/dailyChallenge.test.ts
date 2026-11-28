@@ -76,7 +76,7 @@ describe('daily generation', () => {
       expect(() => generateChallenge('2026-11-18', value as string)).toThrow(
         'MAZE_SEED_SECRET'
       );
-    expect(() => generateChallenge('2026-11-18', secret, 2)).toThrow(
+    expect(() => generateChallenge('2026-11-18', secret, 3)).toThrow(
       'Unsupported'
     );
   });

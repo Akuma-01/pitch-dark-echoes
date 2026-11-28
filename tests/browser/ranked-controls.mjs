@@ -1,5 +1,6 @@
 // Invoke with a Playwright Page on a fresh local preview installation.
 import assert from 'node:assert/strict';
+import { checkPracticeDifficulty } from './difficulty.mjs';
 
 export async function checkRankedControls(page) {
   await page.goto('/game.html');
@@ -23,13 +24,15 @@ export async function checkRankedControls(page) {
   ]) {
     await page.setViewportSize(viewport);
     await page.waitForFunction(() => {
-      const slot = document.querySelector('.board-area');
+      const slot = document
+        .querySelector('.board-area')
+        ?.getBoundingClientRect();
       const board = document.querySelector('canvas.board');
       return (
         slot &&
         board &&
         board.getBoundingClientRect().width ===
-          Math.min(slot.clientWidth, slot.clientHeight)
+          Math.min(slot.width, slot.height)
       );
     });
     const board = await page.locator('canvas.board').boundingBox();
@@ -179,7 +182,8 @@ if (import.meta.main) {
     await page.getByRole('button', { name: 'Start practice' }).waitFor();
     const { run } = await (await page.request.get('/api/runs/active')).json();
     assert.equal(run.status, 'rejected');
-    console.log('Ranked control checks passed.');
+    await checkPracticeDifficulty(page);
+    console.log('Ranked controls and practice difficulty checks passed.');
   } finally {
     await browser.close();
   }

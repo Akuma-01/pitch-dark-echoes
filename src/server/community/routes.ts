@@ -4,7 +4,7 @@ import {
   serializeMaze,
 } from '../../shared/challenge/dailyChallenge';
 import { generateChamber } from '../../shared/challenge/generateMaze';
-import { gameConfig } from '../../shared/config/gameConfig';
+import { dailyV2, gameConfig } from '../../shared/config/gameConfig';
 import type {
   CommunityMap,
   CommunityPreview,
@@ -75,11 +75,14 @@ export function communityRoutes(
       return c.json({ error: 'Invalid day.' }, 400);
     const date = choice === 'today' ? today : displayDate(await index(), today);
     const day = await read(reader(), dayKey(date), emptyDay());
+    const dimensions = day.difficulty
+      ? dailyV2.profiles[day.difficulty]
+      : gameConfig.dailyV1;
     return c.json<CommunityMap>({
       date,
       fallback: today !== date,
-      width: gameConfig.dailyV1.width,
-      height: gameConfig.dailyV1.height,
+      width: dimensions.width,
+      height: dimensions.height,
       walls: day.walls,
       cells: day.cells,
       ownWalls: rankedOn(date)?.imprintedWallIds ?? [],

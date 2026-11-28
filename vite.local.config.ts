@@ -154,7 +154,10 @@ export default defineConfig({
             response.end();
             return;
           }
-          if (request.method === 'GET' && request.url === '/api/challenge') {
+          if (
+            request.method === 'GET' &&
+            request.url?.split('?')[0] === '/api/challenge'
+          ) {
             // This public fixture key and in-memory store exist only in local tooling.
             void getDailyChallenge(
               store,
@@ -166,7 +169,15 @@ export default defineConfig({
                   'Content-Type': 'application/json',
                   'Cache-Control': 'no-store',
                 });
-                response.end(JSON.stringify(data));
+                response.end(
+                  JSON.stringify(
+                    new URL(request.url!, 'http://local').searchParams.get(
+                      'view'
+                    ) === 'summary'
+                      ? data.challenge
+                      : data
+                  )
+                );
               })
               .catch(() => {
                 response.writeHead(503);

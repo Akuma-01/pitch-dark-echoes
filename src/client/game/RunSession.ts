@@ -7,9 +7,9 @@ import {
   type Action,
   type RleAction,
 } from '../../shared/runs/actions';
-import { replay } from '../../shared/runs/replay';
+import { pulseReplayCost, replay } from '../../shared/runs/replay';
 import { decodeMaze } from '../../shared/challenge/dailyChallenge';
-import { gameConfig } from '../../shared/config/gameConfig';
+import { gameplayRules, gameConfig } from '../../shared/config/gameConfig';
 import { copy } from '../../shared/copy';
 import type {
   ActiveResponse,
@@ -59,6 +59,7 @@ export class RunSession {
   private acknowledged: number;
   private count = 0;
   private pulses = 0;
+  private readonly pulseCost: number;
   private pending: SyncRequest | undefined;
   private busy: Promise<void> | undefined;
   private disposed = false;
@@ -70,6 +71,7 @@ export class RunSession {
     private failed: (message: string) => void,
     private clock = new RunClock()
   ) {
+    this.pulseCost = pulseReplayCost(run.challenge.maze);
     this.actions = structuredClone(run.actions);
     this.acknowledged = expand(run.actions).length;
     try {
@@ -92,7 +94,7 @@ export class RunSession {
     this.pulses = checked.pulses;
   }
   get timed(): boolean {
-    return this.run.challenge.maze.rulesVersion === 3;
+    return (this.run.challenge.maze.rulesVersion ?? 1) >= 3;
   }
   get awaitingFirstCheckpoint(): boolean {
     return (
@@ -101,7 +103,7 @@ export class RunSession {
   }
   remainingMs(): number {
     return this.run.firstActionAtMs === undefined
-      ? gameConfig.run.challengeDurationMs
+      ? gameplayRules(this.run.challenge.maze).challengeDurationMs
       : Math.max(0, this.run.expiresAtMs - this.clock.now());
   }
   async checkTimeout(): Promise<boolean> {
@@ -173,6 +175,10 @@ export class RunSession {
       last.steps < gameConfig.run.maxRleSteps;
     const allowed =
       this.count < gameConfig.run.maxActions &&
+      this.count +
+        1 +
+        (this.pulses + Number(action.type === 'sonar')) * this.pulseCost <=
+        gameConfig.run.maxReplayOperations &&
       (action.type !== 'sonar' || this.pulses < gameConfig.run.maxPulses) &&
       (merged || this.actions.length < gameConfig.run.maxEntries);
     if (!allowed) this.failed(copy.runLimit);

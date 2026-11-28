@@ -26,6 +26,15 @@ function runLine(id: string, lines: string[]) {
 }
 
 export const copy = {
+  difficultyLabels: { easy: 'Easy', medium: 'Medium', hard: 'Hard' },
+  difficultyDescriptions: {
+    easy: 'Love at first echo.',
+    medium: "It's complicated.",
+    hard: 'Emotionally unavailable.',
+  },
+  practiceSetup: 'Practice setup',
+  practiceDifficulty: 'Practice difficulty',
+  dailyLayout: 'Daily maze',
   objective: 'Find your fictional soulmate.',
   duration: elapsed,
   timeLeft: 'Time remaining',

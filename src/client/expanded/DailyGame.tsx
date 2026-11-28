@@ -1,5 +1,8 @@
 import { CommunitySignal, CommunityResults } from '../community/Community';
-import type { SerializedMaze } from '../../shared/challenge/dailyChallenge';
+import type {
+  DailyChallenge,
+  SerializedMaze,
+} from '../../shared/challenge/dailyChallenge';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { decodeMaze } from '../../shared/challenge/dailyChallenge';
 import type {
@@ -18,10 +21,17 @@ import { RunRequestError, RunSession, runRequest } from '../game/RunSession';
 
 import { RunClock } from '../game/RunClock';
 import { validateActions } from '../../shared/runs/actions';
-import { gameConfig } from '../../shared/config/gameConfig';
+import {
+  difficulties,
+  gameConfig,
+  gameplayRules,
+  type Difficulty,
+} from '../../shared/config/gameConfig';
 
 export function DailyGame() {
   const [day, setDay] = useState<string>();
+  const [daily, setDaily] = useState<DailyChallenge>();
+  const [practice, setPractice] = useState<Difficulty>();
   const preferences = usePreferences();
   const pendingMapReveal = useRef(false);
   // Restored terminal results arrive through /active, independently of this callback.
@@ -94,6 +104,29 @@ export function DailyGame() {
       current = false;
     };
   }, [run, session]);
+  useEffect(() => {
+    if (!ready || !available || run?.status === 'active') return;
+    let current = true;
+    const abort = new AbortController();
+    const timeout = setTimeout(
+      () => abort.abort(),
+      gameConfig.run.requestTimeoutMs
+    );
+    void fetch('/api/challenge?view=summary', { signal: abort.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error();
+        const summary: DailyChallenge = await response.json();
+        if (current) setDaily(summary);
+      })
+      .catch(() => {
+        if (current) setError(copy.dailyUnavailable);
+      })
+      .finally(() => clearTimeout(timeout));
+    return () => {
+      current = false;
+      abort.abort();
+    };
+  }, [ready, available, run?.status, attempt]);
   useEffect(() => () => session?.dispose(), [session]);
   async function start(mode: RunMode) {
     if (starting) return;
@@ -105,6 +138,8 @@ export function DailyGame() {
         {
           mode,
           requestId: startId,
+          ...(mode === 'ranked' && daily ? { expectedDailyId: daily.id } : {}),
+          ...(mode === 'practice' && practice ? { difficulty: practice } : {}),
         },
         clock
       );
@@ -114,7 +149,11 @@ export function DailyGame() {
       setAvailable(false);
       setError('');
       setStartId(crypto.randomUUID());
-    } catch {
+    } catch (err) {
+      if (err instanceof RunRequestError && err.status === 409) {
+        setDaily(undefined);
+        setAttempt((n) => n + 1);
+      }
       setError(copy.runRequestFailed);
     } finally {
       setStarting(false);
@@ -229,7 +268,7 @@ export function DailyGame() {
                   <p>{copy.timeoutLine(run.runId)}</p>
                   <p>
                     {copy.timeoutSummary(
-                      gameConfig.run.challengeDurationMs,
+                      gameplayRules(run.challenge.maze).challengeDurationMs,
                       saved.pulses,
                       saved.count - saved.pulses
                     )}
@@ -244,8 +283,18 @@ export function DailyGame() {
           {available && (
             <>
               <p>
-                {day ? copy.datedTitle(copy.dailyTitle, day) : copy.dailyTitle}
+                {daily
+                  ? copy.datedTitle(daily.title, daily.utcDate)
+                  : day
+                    ? copy.datedTitle(copy.dailyTitle, day)
+                    : copy.dailyTitle}
               </p>
+              {daily?.difficulty && (
+                <p>
+                  {copy.difficultyLabels[daily.difficulty]} —{' '}
+                  {copy.difficultyDescriptions[daily.difficulty]}
+                </p>
+              )}
               <p>{copy.rankedRules}</p>
             </>
           )}
@@ -255,7 +304,7 @@ export function DailyGame() {
             )}
             <button
               className={available || timedOut ? 'primary' : undefined}
-              disabled={starting}
+              disabled={starting || (available && !daily)}
               onClick={() => void start(available ? 'ranked' : 'practice')}
             >
               {available ? copy.startRanked : copy.startPractice}
@@ -263,7 +312,33 @@ export function DailyGame() {
             <CharacterPicker
               characters={preferences.characters}
               select={preferences.selectCharacter}
-            />
+              label={available ? copy.characters : copy.practiceSetup}
+            >
+              {!available && (
+                <label className="practice-difficulty">
+                  {copy.practiceDifficulty}
+                  <select
+                    disabled={starting}
+                    value={practice ?? ''}
+                    onChange={(event) => {
+                      setPractice(
+                        difficulties.find(
+                          (value) => value === event.target.value
+                        )
+                      );
+                      setStartId(crypto.randomUUID());
+                    }}
+                  >
+                    <option value="">{copy.dailyLayout}</option>
+                    {difficulties.map((value) => (
+                      <option key={value} value={value}>
+                        {copy.difficultyLabels[value]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+            </CharacterPicker>
           </div>
           {run && (
             <CommunityResults

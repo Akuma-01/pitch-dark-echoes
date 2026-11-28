@@ -6,16 +6,11 @@ import {
 } from '../../shared/imprint/echoImprint';
 import type { Maze } from '../../shared/maze/compactMaze';
 import { mirrorMountAt, type MirrorMount } from '../../shared/maze/mirrorMount';
-import { gameConfig } from '../../shared/config/gameConfig';
+import { gameplayRules, gameConfig } from '../../shared/config/gameConfig';
 import { simulateMove } from '../../shared/movement/simulateMove';
 import { traceSonar } from '../../shared/sonar/traceSonar';
 import type { SonarComputer } from './SonarComputer';
-import {
-  expansionMs,
-  isExpanding,
-  pulseLifetimeMs,
-  type Pulse,
-} from './sonarVisibility';
+import { isExpanding, type Pulse } from './sonarVisibility';
 import type { CellPosition, Direction } from '../../shared/types/maze';
 
 export type GameSnapshot = Readonly<{
@@ -81,8 +76,7 @@ export class GameController {
     // Resume a legal continuation of the minimum replay timeline, never skip its cooldowns.
     this.lastAttempt = now - (state.minimumTimeMs - state.lastMoveAtMs);
     this.lastPulse = now - (state.minimumTimeMs - state.lastPulseAtMs);
-    this.recoveredExpansionUntil =
-      this.lastPulse + gameConfig.sonarRangeCells * gameConfig.sonarStepMs;
+    this.recoveredExpansionUntil = this.lastPulse + this.rules.expansionMs;
     this.snapshot = {
       ...this.initial(),
       position: state.position,
@@ -107,6 +101,7 @@ export class GameController {
   }
   private lastAttempt = -Infinity;
   private lastPulse = -Infinity;
+  private readonly rules: ReturnType<typeof gameplayRules>;
   private snapshot: GameSnapshot;
   private listeners = new Set<() => void>();
 
@@ -114,6 +109,7 @@ export class GameController {
     readonly maze: Maze,
     private readonly now: () => number
   ) {
+    this.rules = gameplayRules(maze);
     this.snapshot = this.initial();
   }
   private initial(): GameSnapshot {
@@ -139,7 +135,7 @@ export class GameController {
     };
   };
   move(direction: Direction, now = this.now()): void {
-    const expansionEnd = this.lastPulse + expansionMs;
+    const expansionEnd = this.lastPulse + this.rules.expansionMs;
     const delay =
       now < expansionEnd
         ? Math.ceil(
@@ -195,13 +191,14 @@ export class GameController {
       startedAtMs: now,
       result:
         this.computer?.trace(origin) ??
-        traceSonar(this.maze, origin, gameConfig.sonarRangeCells),
+        traceSonar(this.maze, origin, this.rules.sonarRangeCells),
     };
     const imprint = applyImprintPulse(
       this.history,
       pulse.number,
       pulse.result,
-      this.maze.rulesVersion
+      this.maze.rulesVersion,
+      this.rules.imprintMaxRadiusCells
     );
     this.history = imprint.history;
     const mirrors = [...this.snapshot.mirrors];
@@ -237,7 +234,7 @@ export class GameController {
       feedback: 'echoSent',
       pulses: [
         ...this.snapshot.pulses.filter(
-          (p) => now < p.startedAtMs + pulseLifetimeMs
+          (p) => now < p.startedAtMs + this.rules.pulseLifetimeMs
         ),
         pulse,
       ],
@@ -252,12 +249,12 @@ export class GameController {
     let expanding = now < this.recoveredExpansionUntil;
     for (let i = 0; i < this.snapshot.pulses.length; i++) {
       const pulse = this.snapshot.pulses[i]!;
-      if (now >= pulse.startedAtMs + pulseLifetimeMs) expired = true;
-      if (isExpanding(pulse, now)) expanding = true;
+      if (now >= pulse.startedAtMs + this.rules.pulseLifetimeMs) expired = true;
+      if (isExpanding(pulse, now, this.rules.expansionMs)) expanding = true;
     }
     const pulses = expired
       ? this.snapshot.pulses.filter(
-          (p) => now < p.startedAtMs + pulseLifetimeMs
+          (p) => now < p.startedAtMs + this.rules.pulseLifetimeMs
         )
       : this.snapshot.pulses;
     // Only lifecycle boundaries notify React; wall fades stay in Canvas.

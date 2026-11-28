@@ -146,8 +146,8 @@ export function GameScreen({
     // The layout reserves the control rows first. Fit the backing canvas to
     // the resulting slot, including after a webview resize or a recovery alert.
     const fitBoard = () => {
-      element.style.width =
-        Math.min(area.clientWidth, area.clientHeight) + 'px';
+      const slot = area.getBoundingClientRect();
+      element.style.width = Math.min(slot.width, slot.height) + 'px';
       renderer.resize();
       schedule();
     };
@@ -274,7 +274,12 @@ export function GameScreen({
       <header className="game-header">
         <div>
           <h1>{copy.titleMain}</h1>
-          <p>{label ?? copy.prototype}</p>
+          <p>
+            {label ?? copy.prototype}
+            {controller.maze.difficulty && (
+              <> · {copy.difficultyLabels[controller.maze.difficulty]}</>
+            )}
+          </p>
         </div>
         <div className="game-tools">
           <CommunityDialog label={copy.settings}>

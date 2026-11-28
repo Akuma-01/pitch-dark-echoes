@@ -10,6 +10,8 @@ import {
   requireSeedSecret,
 } from './generateChallenge';
 
+import { dailyV2 } from '../../shared/config/gameConfig';
+
 export interface ChallengeStore {
   hGet(key: string, field: string): Promise<string | undefined>;
   hSetNX(key: string, field: string, value: string): Promise<number>;
@@ -24,6 +26,7 @@ function readRecord(raw: string, date: string): ChallengeResponse {
     challenge.id !== challengeId(date, challenge.generatorVersion) ||
     maze.challengeId !== challenge.id ||
     maze.generatorVersion !== challenge.generatorVersion ||
+    maze.difficulty !== challenge.difficulty ||
     maze.width !== challenge.width ||
     maze.height !== challenge.height ||
     layoutHash(maze) !== challenge.layoutHash
@@ -39,9 +42,11 @@ export async function getDailyChallenge(
   const date = utcChallengeDate(now);
   const existing = await store.hGet(collection, date);
   if (existing !== undefined) return readRecord(existing, date);
+  const version = date >= dailyV2.startsOn ? 2 : 1;
   const candidate = generateChallenge(
     date,
-    requireSeedSecret(await getSecret())
+    requireSeedSecret(await getSecret()),
+    version
   );
   // One atomic field holds both metadata and layout. A retry always reads the winner.
   await store.hSetNX(collection, date, JSON.stringify(candidate));

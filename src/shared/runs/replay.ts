@@ -1,4 +1,4 @@
-import { gameConfig } from '../config/gameConfig';
+import { gameConfig, gameplayRules } from '../config/gameConfig';
 import { cellId } from '../maze/mazeIds';
 import type { Maze } from '../maze/compactMaze';
 import { mirrorMountAt, type MirrorMount } from '../maze/mirrorMount';
@@ -8,12 +8,16 @@ import { applyImprintPulse, emptyImprintHistory } from '../imprint/echoImprint';
 import { ActionError, expand, validateActions } from './actions';
 import type { CellPosition } from '../types/maze';
 
+export function pulseReplayCost(
+  maze: Pick<Maze, 'width' | 'height' | 'difficulty'>
+): number {
+  const edges = maze.width * (maze.height + 1) + maze.height * (maze.width + 1);
+  return 4 * (gameplayRules(maze).sonarRangeCells + 1) * 16 + edges * 2;
+}
 export function replay(maze: Maze, log: unknown) {
   const checked = validateActions(log);
-  const edges = maze.width * (maze.height + 1) + maze.height * (maze.width + 1);
-  const operations =
-    checked.count +
-    checked.pulses * (4 * (gameConfig.sonarRangeCells + 1) * 16 + edges * 2);
+  const rules = gameplayRules(maze);
+  const operations = checked.count + checked.pulses * pulseReplayCost(maze);
   if (operations > gameConfig.run.maxReplayOperations)
     throw new ActionError('Replay budget exceeded.');
   let position = maze.start,
@@ -37,7 +41,7 @@ export function replay(maze: Maze, log: unknown) {
         (gameConfig.moveCooldownMs * 100) / gameConfig.sonarMovementPercent
       );
       const expandingEnd =
-        lastPulse + gameConfig.sonarRangeCells * gameConfig.sonarStepMs;
+        lastPulse + rules.sonarRangeCells * gameConfig.sonarStepMs;
       // Both feasible branches are monotone in prior action times: earliest scheduling is safe.
       time = Math.min(
         Math.max(time, lastMove + slow),
@@ -53,12 +57,13 @@ export function replay(maze: Maze, log: unknown) {
       time = Math.max(time, lastPulse + gameConfig.sonarCooldownMs);
       lastPulse = time;
       pulses++;
-      const result = traceSonar(maze, position, gameConfig.sonarRangeCells);
+      const result = traceSonar(maze, position, rules.sonarRangeCells);
       history = applyImprintPulse(
         history,
         pulses,
         result,
-        maze.rulesVersion
+        maze.rulesVersion,
+        rules.imprintMaxRadiusCells
       ).history;
       for (const cell of [
         position,

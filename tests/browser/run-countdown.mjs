@@ -14,6 +14,7 @@ export async function checkRunCountdown(server, page, url, capture) {
   const f = fixture(3);
   const identity = () => 'timer-review';
   const api = new Hono()
+    .get('/challenge', (c) => c.json(f.challenge.challenge))
     .route(
       '/runs',
       createRunRoutes(() => f.service, identity, f.now)
@@ -26,7 +27,7 @@ export async function checkRunCountdown(server, page, url, capture) {
         () => new Date(f.now())
       )
     );
-  const pattern = /\/api\/(?:community\/|runs\/|player\/|leaderboard\b)/;
+  const pattern = /\/api\/(?:challenge\b|community\/|runs\/|player\/|leaderboard\b)/;
   await page.route(pattern, async (route) => {
     const req = route.request();
     const { pathname, search } = new URL(req.url());

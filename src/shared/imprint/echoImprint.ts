@@ -23,14 +23,15 @@ export function applyImprintPulse(
   history: ImprintHistory,
   pulseNumber: number,
   result: SonarResult,
-  rulesVersion: RulesVersion = 1
+  rulesVersion: RulesVersion = 1,
+  maxRadius: number = gameConfig.imprintMaxRadiusCells
 ): {
   history: ImprintHistory;
   newlyImprinted: readonly WallArrival[];
 } {
   if (pulseNumber !== history.pulseNumber + 1)
     throw new Error('Imprint pulses must be consecutive.');
-  const radius = imprintRadius(pulseNumber);
+  const radius = Math.min(maxRadius, imprintRadius(pulseNumber));
   const nearest = new Map<string, WallArrival>();
   for (const hit of result.wallArrivalData) {
     const previous = nearest.get(hit.wallId);

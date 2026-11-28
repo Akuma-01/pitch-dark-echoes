@@ -3,7 +3,7 @@ import { ChallengeConfigurationError } from '../challenge/generateChallenge';
 import { copy } from '../../shared/copy';
 import { ActionError } from '../../shared/runs/actions';
 import { Hono } from 'hono';
-import { gameConfig } from '../../shared/config/gameConfig';
+import { gameConfig, isDifficulty } from '../../shared/config/gameConfig';
 import { RunError, type RunService, type RunStartStage } from './runService';
 import type { SyncRequest } from '../../shared/runs/types';
 export function createRunRoutes(
@@ -102,7 +102,7 @@ export function createRunRoutes(
         throw new RunError('Invalid request.');
       const allowed =
         operation === 'start'
-          ? ['mode', 'requestId']
+          ? ['mode', 'requestId', 'difficulty', 'expectedDailyId']
           : operation === 'sync'
             ? ['runId', 'sequence', 'batchId', 'actions']
             : operation === 'submit' || operation === 'timeout'
@@ -117,12 +117,24 @@ export function createRunRoutes(
       if (operation === 'start') {
         if (
           !token(body.requestId) ||
+          (body.expectedDailyId !== undefined &&
+            (typeof body.expectedDailyId !== 'string' ||
+              !/^\d{4}-\d{2}-\d{2}:v[1-9]\d{0,3}$/.test(
+                body.expectedDailyId
+              ))) ||
+          (body.difficulty !== undefined &&
+            (body.mode !== 'practice' || !isDifficulty(body.difficulty))) ||
           (body.mode !== 'ranked' && body.mode !== 'practice')
         )
           throw new RunError('Invalid start request.');
         return c.json(
-          await s.start(user, body.mode, body.requestId as string, (stage) =>
-            c.set('startStage', stage)
+          await s.start(
+            user,
+            body.mode,
+            body.requestId as string,
+            (stage) => c.set('startStage', stage),
+            isDifficulty(body.difficulty) ? body.difficulty : undefined,
+            body.expectedDailyId as string | undefined
           )
         );
       }

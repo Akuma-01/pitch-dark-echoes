@@ -99,6 +99,21 @@ it.each([
   }
 );
 
+it('refreshes a stale difficulty preview without consuming a ranked attempt', async () => {
+  const stale = await post('start', {
+    ...body,
+    expectedDailyId: '2000-01-01:v1',
+  });
+  expect(stale.status).toBe(409);
+  expect(await active()).toEqual({ run: null, rankedAvailable: true });
+  const summary = await (
+    await app.request('/api/challenge?view=summary')
+  ).json();
+  expect(
+    (await post('start', { ...body, expectedDailyId: summary.id })).status
+  ).toBe(200);
+});
+
 it('requires the Devvit user on both routes', async () => {
   sdk.context.userId = undefined;
   expect((await post('start', body)).status).toBe(401);

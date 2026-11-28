@@ -1,8 +1,11 @@
 import { validateCompactMaze, type CompactMaze } from '../maze/compactMaze';
 
+import type { Difficulty } from '../config/gameConfig';
+
 export type DailyChallenge = Readonly<{
   id: string;
   utcDate: string;
+  difficulty?: Difficulty;
   generatorVersion: number;
   title: string;
   modifier: 'standard' | 'mirrors';

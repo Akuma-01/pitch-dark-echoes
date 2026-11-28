@@ -1,3 +1,4 @@
+import type { Difficulty } from '../config/gameConfig';
 import type { ChallengeResponse } from '../challenge/dailyChallenge';
 import type { RleAction } from './actions';
 export type RunMode = 'ranked' | 'practice';
@@ -5,6 +6,7 @@ export type RunStatus = 'active' | 'verified' | 'rejected' | 'expired';
 export type VerifiedResult = {
   userId: string;
   challengeId: string;
+  difficulty?: Difficulty;
   sonarPulses: number;
   collisions: number;
   effectiveEchoCost: number;

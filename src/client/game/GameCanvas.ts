@@ -1,10 +1,10 @@
 import type { Maze } from '../../shared/maze/compactMaze';
 import { mirrorCellUnits } from '../../shared/maze/mirrorMount';
 import { offsets } from '../../shared/maze/mazeIds';
-import { gameConfig } from '../../shared/config/gameConfig';
+import { gameConfig, gameplayRules } from '../../shared/config/gameConfig';
 
 import type { GameSnapshot } from './GameController';
-import { expansionMs, isExpanding } from './sonarVisibility';
+import { isExpanding } from './sonarVisibility';
 
 import { SonarVisuals } from './SonarVisuals';
 import { drawCorridorWalls, wallFadeColors } from './corridorWalls';
@@ -26,6 +26,7 @@ export function stepProgress(
 
 export class GameCanvas {
   private readonly context: CanvasRenderingContext2D | null;
+  private readonly rules: ReturnType<typeof gameplayRules>;
   readonly visuals: SonarVisuals;
   private readonly figures = new CharacterPainter();
   private size = 0;
@@ -48,7 +49,13 @@ export class GameCanvas {
     private readonly characters: Characters = defaultCharacters
   ) {
     this.context = canvas.getContext('2d');
-    this.visuals = new SonarVisuals(maze.width, maze.height);
+    this.rules = gameplayRules(maze);
+    this.visuals = new SonarVisuals(
+      maze.width,
+      maze.height,
+      undefined,
+      this.rules
+    );
     this.mirrorLight = new Float32Array(maze.width * maze.height);
     this.imprintTimes = new Float64Array(this.visuals.walls.length).fill(
       Infinity
@@ -118,15 +125,15 @@ export class GameCanvas {
       context.clip();
       for (let i = 0; i < this.visuals.rings.activeCount; i++) {
         const pulse = this.visuals.rings.at(i).pulse!;
-        if (!isExpanding(pulse, now)) continue;
-        const progress = (now - pulse.startedAtMs) / expansionMs;
+        if (!isExpanding(pulse, now, this.rules.expansionMs)) continue;
+        const progress = (now - pulse.startedAtMs) / this.rules.expansionMs;
         context.globalAlpha = (1 - progress) * this.ringOpacity;
         context.lineWidth = this.ringWidth;
         context.beginPath();
         context.arc(
           margin + (pulse.origin.x + 0.5) * cell,
           margin + (pulse.origin.y + 0.5) * cell,
-          progress * cell * gameConfig.sonarRangeCells,
+          progress * cell * this.rules.sonarRangeCells,
           0,
           Math.PI * 2
         );
@@ -143,12 +150,12 @@ export class GameCanvas {
           now -
           pulse.startedAtMs -
           segment.distanceUnits * gameConfig.sonarStepMs;
-        if (age < 0 || age >= gameConfig.revealHoldMs + gameConfig.revealFadeMs)
+        if (age < 0 || age >= this.rules.revealHoldMs + gameConfig.revealFadeMs)
           continue;
         context.globalAlpha =
-          reducedMotion || age <= gameConfig.revealHoldMs
+          reducedMotion || age <= this.rules.revealHoldMs
             ? 1
-            : 1 - (age - gameConfig.revealHoldMs) / gameConfig.revealFadeMs;
+            : 1 - (age - this.rules.revealHoldMs) / gameConfig.revealFadeMs;
         const direction = offsets[segment.direction];
         const turn = segment.turn;
         if (turn && age < gameConfig.mirrorHighlightMs) {

@@ -18,7 +18,11 @@ import {
 import { toCompactMaze } from '../../src/shared/maze/compactMaze';
 import { createFixedMaze } from '../../src/shared/maze/fixedMaze';
 import { traceSonar } from '../../src/shared/sonar/traceSonar';
-import { gameConfig } from '../../src/shared/config/gameConfig';
+import {
+  dailyV2,
+  difficulties,
+  gameConfig,
+} from '../../src/shared/config/gameConfig';
 import { testMaze } from '../helpers/maze';
 
 class WorkerDouble implements SonarWorkerPort {
@@ -43,6 +47,31 @@ class WorkerDouble implements SonarWorkerPort {
 }
 
 describe('sonar worker', () => {
+  it.each(difficulties)(
+    'uses the published %s range for pending and cached traces',
+    (difficulty) => {
+      const profile = dailyV2.profiles[difficulty];
+      const maze = {
+        ...toCompactMaze(testMaze(profile.width, profile.height)),
+        difficulty,
+        rulesVersion: 4 as const,
+        generatorVersion: 2,
+      };
+      const worker = new WorkerDouble();
+      const computer = new SonarComputer(maze, () => worker);
+      computer.prepare(maze.start);
+      expect(worker.messages[1]).toMatchObject({
+        range: profile.sonarRangeCells,
+      });
+      const expected = traceSonar(maze, maze.start, profile.sonarRangeCells);
+      expect(computer.trace(maze.start)).toEqual(expected);
+      worker.flush();
+      worker.flush();
+      expect(computer.trace(maze.start)).toEqual(expected);
+      computer.dispose();
+    }
+  );
+
   it('executes the shared tracer for every cell, including mirrors', () => {
     const maze = toCompactMaze(
       testMaze(5, 4, ['H:2:2'], { 'C:1:1': '/', 'C:3:1': '\\' })

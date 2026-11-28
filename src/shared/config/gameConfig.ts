@@ -29,7 +29,7 @@ export const gameConfig = {
   moveCooldownMs: 150,
   sonarRangeCells: 6,
   dailyRulesVersion: 3,
-  imprintDetections: { 1: 2, 2: 3, 3: 3 },
+  imprintDetections: { 1: 2, 2: 3, 3: 3, 4: 3 },
   imprintMaxRadiusCells: 6,
   imprintRadiiCells: [0, 2, 3, 4, 5, 6],
   reflectionFrequencyHz: 880,
@@ -51,3 +51,82 @@ export const gameConfig = {
   prototypeWidth: 6,
   prototypeHeight: 6,
 } as const;
+
+export const difficulties = ['easy', 'medium', 'hard'] as const;
+export type Difficulty = (typeof difficulties)[number];
+
+export function isDifficulty(value: unknown): value is Difficulty {
+  return difficulties.some((id) => id === value);
+}
+
+export const dailyV2 = {
+  startsOn: '2026-11-27',
+  maxGenerationAttempts: 48,
+  profiles: {
+    easy: {
+      width: 9,
+      height: 9,
+      minRouteCells: 25,
+      maxRouteCells: 62,
+      minTurns: 7,
+      minBranches: 3,
+      minDeadEndPercent: 5,
+      maxDeadEndPercent: 22,
+      mirrorCount: 3,
+      sonarRangeCells: 8,
+      imprintMaxRadiusCells: 5,
+      revealHoldMs: 4300,
+      weight: 30,
+      points: 1,
+    },
+    medium: {
+      width: 13,
+      height: 13,
+      minRouteCells: 63,
+      maxRouteCells: 126,
+      minTurns: 19,
+      minBranches: 8,
+      minDeadEndPercent: 6,
+      maxDeadEndPercent: 22,
+      mirrorCount: 10,
+      sonarRangeCells: 6,
+      imprintMaxRadiusCells: 4,
+      revealHoldMs: 2800,
+      weight: 45,
+      points: 2,
+    },
+    hard: {
+      width: 17,
+      height: 17,
+      minRouteCells: 127,
+      maxRouteCells: 201,
+      minTurns: 38,
+      minBranches: 16,
+      minDeadEndPercent: 7,
+      maxDeadEndPercent: 22,
+      mirrorCount: 23,
+      sonarRangeCells: 4,
+      imprintMaxRadiusCells: 3,
+      revealHoldMs: 1300,
+      weight: 25,
+      points: 3,
+    },
+  },
+} as const;
+
+// Rules v4 pins these profiles. Publish a new revision before changing them.
+export function gameplayRules(maze: { difficulty?: Difficulty }) {
+  const profile = maze.difficulty
+    ? dailyV2.profiles[maze.difficulty]
+    : gameConfig;
+  const expansionMs = profile.sonarRangeCells * gameConfig.sonarStepMs;
+  return {
+    sonarRangeCells: profile.sonarRangeCells,
+    imprintMaxRadiusCells: profile.imprintMaxRadiusCells,
+    revealHoldMs: profile.revealHoldMs,
+    challengeDurationMs: gameConfig.run.challengeDurationMs,
+    expansionMs,
+    pulseLifetimeMs:
+      expansionMs + profile.revealHoldMs + gameConfig.revealFadeMs,
+  };
+}

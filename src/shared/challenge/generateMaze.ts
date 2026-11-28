@@ -1,4 +1,4 @@
-import { gameConfig } from '../config/gameConfig';
+import { dailyV2, gameConfig, type Difficulty } from '../config/gameConfig';
 import {
   type CompactMaze,
   setWall,
@@ -53,7 +53,8 @@ export function validateGeneratedMaze(maze: CompactMaze): {
   mirrors: number;
 } {
   validateCompactMaze(maze);
-  const config = gameConfig.dailyV1;
+  const profile = maze.difficulty && dailyV2.profiles[maze.difficulty];
+  const config = profile || gameConfig.dailyV1;
   if (maze.width !== config.width || maze.height !== config.height)
     throw new Error('Invalid daily dimensions.');
   const distances = distancesFromStart(maze);
@@ -63,12 +64,14 @@ export function validateGeneratedMaze(maze: CompactMaze): {
   if (routeLength < config.minRouteCells || routeLength > config.maxRouteCells)
     throw new Error('Invalid route length.');
   let deadEnds = 0,
-    mirrors = 0;
+    mirrors = 0,
+    branches = 0;
   for (let i = 0; i < maze.cells.length; i++) {
     const value = maze.cells[i]!;
     const open = ~value & 15;
     let count = 0;
     for (const direction of directions) if (open & wallBits[direction]) count++;
+    if (count >= 3) branches++;
     if (count === 1) deadEnds++;
     if (value & (MIRROR_FORWARD | MIRROR_BACKWARD)) {
       const start = i === maze.start.y * maze.width + maze.start.x,
@@ -90,12 +93,44 @@ export function validateGeneratedMaze(maze: CompactMaze): {
   )
     throw new Error('Invalid dead-end density.');
   if (mirrors !== config.mirrorCount) throw new Error('Invalid mirror count.');
+  if (profile) {
+    let turns = 0;
+    let index = maze.exit.y * maze.width + maze.exit.x;
+    let previous;
+    while (distances[index]! > 0) {
+      const direction = directions.find(
+        (dir) =>
+          !(maze.cells[index]! & wallBits[dir]) &&
+          distances[index + offsets[dir].y * maze.width + offsets[dir].x] ===
+            distances[index]! - 1
+      )!;
+      if (previous && previous !== direction) turns++;
+      previous = direction;
+      index += offsets[direction].y * maze.width + offsets[direction].x;
+    }
+    if (branches < profile.minBranches || turns < profile.minTurns)
+      throw new Error('Insufficient route complexity.');
+  }
   return { routeLength, deadEnds, mirrors };
 }
 
 // Version 1 is frozen: any algorithm/balance change requires a new generator version.
 export function generateMazeV1(seed: number, challengeId: string): CompactMaze {
   const maze = carveMaze(seed, challengeId, gameConfig.dailyV1);
+  validateGeneratedMaze(maze);
+  return maze;
+}
+export function generateMazeV2(
+  seed: number,
+  id: string,
+  difficulty: Difficulty
+): CompactMaze {
+  const maze = {
+    ...carveMaze(seed, id, dailyV2.profiles[difficulty]),
+    generatorVersion: 2,
+    rulesVersion: 4 as const,
+    difficulty,
+  };
   validateGeneratedMaze(maze);
   return maze;
 }

@@ -1,6 +1,6 @@
-import { gameConfig } from '../../shared/config/gameConfig';
+import { gameConfig, gameplayRules } from '../../shared/config/gameConfig';
 import { ObjectPool } from './ObjectPool';
-import { pulseLifetimeMs, visibleWalls, type Pulse } from './sonarVisibility';
+import { visibleWalls, type Pulse } from './sonarVisibility';
 
 export type SonarRing = { pulse: Pulse | null };
 export type WallReveal = {
@@ -16,11 +16,6 @@ export type WallGeometry = Readonly<{
   dx: number;
   dy: number;
 }>;
-const ringCapacity =
-  Math.ceil(pulseLifetimeMs / gameConfig.sonarCooldownMs) + 1;
-// Four traces, each checking at most three edges at each occupied cell.
-const hitsPerPulse = 4 * (gameConfig.sonarRangeCells + 1) * 3;
-
 export class SonarVisuals {
   readonly walls: readonly WallGeometry[];
   readonly strengths: Float64Array;
@@ -33,7 +28,15 @@ export class SonarVisuals {
   private readonly orderedReveals: WallReveal[] = [];
   fallback = false;
 
-  constructor(width: number, height: number, capacity = ringCapacity) {
+  constructor(
+    width: number,
+    height: number,
+    capacity?: number,
+    private readonly rules = gameplayRules({})
+  ) {
+    capacity ??=
+      Math.ceil(rules.pulseLifetimeMs / gameConfig.sonarCooldownMs) + 1;
+    const hitsPerPulse = 4 * (rules.sonarRangeCells + 1) * 3;
     const walls: WallGeometry[] = [];
     for (let y = 0; y <= height; y++)
       for (let x = 0; x < width; x++)
@@ -107,7 +110,7 @@ export class SonarVisuals {
         reveal.arrivedAt =
           pulse.startedAtMs + hit.arrivalStep * gameConfig.sonarStepMs;
         reveal.expiresAt =
-          reveal.arrivedAt + gameConfig.revealHoldMs + gameConfig.revealFadeMs;
+          reveal.arrivedAt + this.rules.revealHoldMs + gameConfig.revealFadeMs;
       }
     }
     // A previous partial allocation must keep the correctness fallback until reset.
@@ -126,7 +129,12 @@ export class SonarVisuals {
     this.visibleCount = 0;
     if (this.fallback) {
       // Exhaustion may drop cosmetic rings, never logical wall visibility.
-      for (const [id, value] of visibleWalls(pulses, now, reducedMotion)) {
+      for (const [id, value] of visibleWalls(
+        pulses,
+        now,
+        reducedMotion,
+        this.rules
+      )) {
         const index = this.wallIndices.get(id);
         if (index !== undefined) {
           this.drawOrder[this.visibleCount++] = index;
@@ -140,9 +148,9 @@ export class SonarVisuals {
       const age = now - reveal.arrivedAt;
       if (age < 0 || now >= reveal.expiresAt) continue;
       const value =
-        reducedMotion || age <= gameConfig.revealHoldMs
+        reducedMotion || age <= this.rules.revealHoldMs
           ? 1
-          : 1 - (age - gameConfig.revealHoldMs) / gameConfig.revealFadeMs;
+          : 1 - (age - this.rules.revealHoldMs) / gameConfig.revealFadeMs;
       if (this.strengths[reveal.wall] === 0)
         this.drawOrder[this.visibleCount++] = reveal.wall;
       if (value > this.strengths[reveal.wall]!)

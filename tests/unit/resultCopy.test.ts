@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { copy } from '../../src/shared/copy';
+import { familyMemberIds } from '../../src/shared/reunion/family';
 
 const result = {
   userId: 'private-user',
@@ -44,4 +45,22 @@ it('varies the outcome across runs and keeps it stable on reload', () => {
     expect(new Set(messages).size).toBe(5);
     expect(ids.map(line)).toEqual(messages);
   }
+});
+
+it('formats Reunion family copy and share summaries', () => {
+  for (const member of familyMemberIds) {
+    const line = copy.familyDiscoveredLine(
+      member,
+      copy.familyMemberNames,
+      copy.familyMemberQuotes
+    );
+    expect(line).toContain(copy.familyMemberNames[member]);
+    expect(line).toContain(copy.familyMemberQuotes[member]);
+  }
+  expect(copy.shareReunionStatus(3, 5, false)).toBe(
+    'Pitch Dark: Echoes — The Reunion\nOur subreddit has reunited 3 out of 5 family members.'
+  );
+  expect(copy.shareReunionStatus(5, 5, true)).toBe(
+    'Pitch Dark: Echoes — The Reunion\nOur subreddit reunited all 5 out of 5 family members.\nEveryone made it home. Somehow.'
+  );
 });

@@ -1,3 +1,4 @@
+import type { FamilyMemberId } from './reunion/family';
 import type { RunMode, VerifiedResult } from './runs/types';
 const counted = (n: number, singular: string, plural: string) =>
   `${n} ${n === 1 ? singular : plural}`;
@@ -109,19 +110,77 @@ Echo cost: ${result.effectiveEchoCost} · Collisions: ${result.collisions}`;
   searchDate: (date?: string) =>
     date ? `${searchTitle} · ${date} UTC` : searchTitle,
   communityEcho: 'Community Echo',
-  chamberProgress: 'Forgotten Chamber unlock progress',
+  reunionTitle: 'The Reunion',
+  reunionTagline: 'Finding love was just the beginning.',
+  reunionUnlockIntro: 'You found love. Now meet the family.',
+  reunionUnlockDetail:
+    'Five family members. One dark maze. Hundreds of questionable navigators.',
+  reunionObjective: 'Bring everyone home.',
+  reunionProgressLabel: 'The Reunion unlock progress',
+  reunionPointsProgress: (points: number, target: number) =>
+    `Community progress: ${points} / ${target}`,
+  reunionUnlockHint: 'Complete daily challenges to help unlock the family maze.',
+  yourContribution: (points: number) =>
+    `Your contribution: ${counted(points, 'point', 'points')}`,
   echoProgress: (total: number, target: number, days: number) =>
-    total >= target
-      ? `${counted(total, 'verified finish', 'verified finishes')} · ${counted(days, 'day', 'days')} played`
-      : `Forgotten Chamber · ${total} of ${target} verified finishes · ${counted(days, 'day', 'days')} played`,
+    `${counted(total, 'verified finish', 'verified finishes')} · ${counted(days, 'day', 'days')} played · ${target} pts per unlock`,
   daySignal: (date: string, count: number, walls: number) =>
     `${date} UTC · ${counted(count, 'verified run', 'verified runs')} · ${counted(walls, 'wall', 'walls')} remembered`,
   silentDay: (date: string) =>
     `${date} UTC · The passage is quiet. Be the first to finish.`,
-  chamberOpen: 'The Forgotten Chamber is open.',
-  enterChamber: 'Enter Forgotten Chamber',
-  chamberLabel: 'Forgotten Chamber · unranked',
-  chamberWon: 'Chamber exit found.',
+  reunionOpen: 'The Reunion is open.',
+  enterReunion: 'Enter The Reunion',
+  viewReunionSummary: 'View Reunion summary',
+  enterNextReunion: 'Enter next Reunion',
+  reunionLabel: 'The Reunion · community',
+  reunionTimedSubtitle: 'Community exploration · 5 min',
+  startExploration: 'Start exploration',
+  resumeExploration: 'Resume exploration',
+  endExploration: 'End exploration',
+  exploreAgain: 'Explore again',
+  reunionEnded: 'Exploration ended.',
+  reunionTimeoutLine: 'Even a family reunion couldn’t bring you together.',
+  reunionCompleteHeading: 'The Reunion — Complete',
+  reunionCompleteLine1: 'For once, the whole family showed up.',
+  reunionCompleteLine2: 'Everyone made it home. Somehow.',
+  familyFound: (found: number, total: number) =>
+    `Family found: ${found}/${total}`,
+  communityExplorers: (count: number) => `Community explorers: ${count}`,
+  mazeDiscovered: (percent: number) => `Maze discovered: ${percent}%`,
+  foundBy: (userId: string) => `Found by ${userId}`,
+  missingInMaze: 'Missing in the maze',
+  familyMemberNames: {
+    mother: 'Mother',
+    father: 'Father',
+    sibling: 'Sibling',
+    grandparent: 'Grandparent',
+    pet: 'Pet',
+  } satisfies Record<FamilyMemberId, string>,
+  familyMemberQuotes: {
+    mother: 'Found you. Now explain your career choices.',
+    father: 'Finally. He said he knew a shortcut.',
+    sibling: "Unfortunately, you're still related.",
+    grandparent: 'At least someone remembered to visit.',
+    pet: 'Finally, someone worth looking for.',
+  } satisfies Record<FamilyMemberId, string>,
+  familyDiscoveredLine: (member: FamilyMemberId, names: Record<FamilyMemberId, string>, quotes: Record<FamilyMemberId, string>) =>
+    `${names[member]} found — "${quotes[member]}"`,
+  reunionBoard:
+    'Dark community maze. You are the cyan walker. Discovered family members appear in green. Send an echo with Space or the button to reveal walls. Move with arrow keys, WASD, or direction buttons.',
+  reunionExploreHelp:
+    'Send an echo to reveal the walls. Search the branches to reunite the missing family.',
+  reunionMapSummary: (walls: number, cells: number) =>
+    `Reunion map with ${walls} imprinted walls and ${cells} walked cells.`,
+  shareReunionStatus: (found: number, total: number, completed: boolean) =>
+    completed
+      ? `Pitch Dark: Echoes — The Reunion\nOur subreddit reunited all ${found} out of ${total} family members.\nEveryone made it home. Somehow.`
+      : `Pitch Dark: Echoes — The Reunion\nOur subreddit has reunited ${found} out of ${total} family members.`,
+  copyStatus: 'Copy status',
+  chamberProgress: 'The Reunion unlock progress',
+  chamberOpen: 'The Reunion is open.',
+  enterChamber: 'Enter The Reunion',
+  chamberLabel: 'The Reunion · community',
+  chamberWon: 'Reunion complete.',
   returnDaily: 'Back to daily',
   refresh: 'Refresh signal',
   retryCommunity: 'Retry community signal',

@@ -16,12 +16,17 @@ import {
   emptyDay,
   emptyIndex,
   indexKey,
+  initialReunionSummary,
+  migrateIndex,
+  playerPoints,
   read,
+  reunionKey,
   standings,
   streak,
   userKey,
   type Reader,
 } from './community';
+import { summarizeRound, type StoredReunionRound } from '../reunion/reunionService';
 
 export function communityRoutes(
   reader: () => Reader,
@@ -34,7 +39,7 @@ export function communityRoutes(
     await next();
   });
   app.onError((_, c) => c.json({ error: 'Community data unavailable.' }, 503));
-  const index = () => read(reader(), indexKey, emptyIndex());
+  const index = async () => migrateIndex(await read(reader(), indexKey, emptyIndex()));
   const userState = (user: string) =>
     read<UserRuns>(reader(), userKey(user), { ranked: {} });
   app.get('/community/preview', async (c) => {
@@ -42,6 +47,19 @@ export function communityRoutes(
       data = await index(),
       date = displayDate(data, today);
     const summary = data.dates[date];
+    const targetRoundId = data.activeReunionId ?? data.lastCompletedReunionId;
+    const storedRound = targetRoundId
+      ? await read<StoredReunionRound | undefined>(
+          reader(),
+          reunionKey(targetRoundId),
+          undefined
+        )
+      : undefined;
+    const user = identity();
+    const ownPoints = user ? playerPoints(await userState(user)) : undefined;
+    const reunionSummary = storedRound
+      ? summarizeRound(storedRound)
+      : initialReunionSummary(data);
     return c.json<CommunityPreview>({
       today,
       date,
@@ -50,12 +68,22 @@ export function communityRoutes(
       discoveries: summary?.discoveries ?? 0,
       daysPlayed: Object.keys(data.dates).length,
       total: data.total,
-      target: gameConfig.community.echoTarget,
-      unlocked: data.unlocked,
+      points: data.points ?? 0,
+      target: gameConfig.community.reunionTarget,
+      unlocked: Boolean(data.activeReunionId),
+      reunionRound: data.reunionRound ?? 0,
+      completedReunions: data.completedReunions ?? 0,
+      ...(data.activeReunionId ? { activeReunionId: data.activeReunionId } : {}),
+      ...(data.lastCompletedReunionId
+        ? { lastCompletedReunionId: data.lastCompletedReunionId }
+        : {}),
+      ...(reunionSummary ? { reunionSummary } : {}),
+      ...(ownPoints === undefined ? {} : { ownPoints }),
     });
   });
   app.get('/community/chamber', async (c) => {
-    if (!(await index()).unlocked)
+    const data = await index();
+    if (!data.unlocked && !data.activeReunionId)
       return c.json({ error: 'Chamber locked.' }, 403);
     return c.json(serializeMaze(generateChamber()));
   });

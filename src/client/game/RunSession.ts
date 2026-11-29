@@ -22,8 +22,23 @@ export class RunRequestError extends Error {
     super(status === 401 ? copy.signIn : copy.runRequestFailed);
   }
 }
-export async function runRequest<T>(
-  path: string,
+
+export interface ActiveSession {
+  readonly timed: boolean;
+  readonly actions: RleAction[];
+  readonly awaitingFirstCheckpoint: boolean;
+  canRecord(action: Action): boolean;
+  record(action: Action): void;
+  flush(force?: boolean): Promise<void>;
+  remainingMs(): number;
+  checkTimeout(): Promise<boolean>;
+  abandon(): Promise<void>;
+  submit?(): Promise<void>;
+  dispose(): void;
+}
+
+export async function apiJsonRequest<T>(
+  url: string,
   body?: unknown,
   clock?: RunClock
 ): Promise<T> {
@@ -34,7 +49,7 @@ export async function runRequest<T>(
   );
   try {
     const response = await fetch(
-      '/api/runs/' + path,
+      url,
       body === undefined
         ? { cache: 'no-store', signal: abort.signal }
         : {
@@ -53,6 +68,14 @@ export async function runRequest<T>(
   } finally {
     clearTimeout(timeout);
   }
+}
+
+export async function runRequest<T>(
+  path: string,
+  body?: unknown,
+  clock?: RunClock
+): Promise<T> {
+  return apiJsonRequest<T>('/api/runs/' + path, body, clock);
 }
 export class RunSession {
   actions: RleAction[];

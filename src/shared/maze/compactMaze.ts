@@ -1,4 +1,4 @@
-import { isDifficulty, dailyV2 } from '../config/gameConfig';
+import { isDifficulty, dailyV2, gameConfig } from '../config/gameConfig';
 import { cellId, directions, offsets, wallId } from './mazeIds';
 import type {
   CellPosition,
@@ -102,7 +102,8 @@ export function validateCompactMaze(maze: CompactMaze): void {
     maze.rulesVersion !== 1 &&
     maze.rulesVersion !== 2 &&
     maze.rulesVersion !== 3 &&
-    maze.rulesVersion !== 4
+    maze.rulesVersion !== 4 &&
+    maze.rulesVersion !== 5
   )
     throw new Error('Unsupported maze rules version.');
   if (maze.rulesVersion === 4) {
@@ -113,6 +114,14 @@ export function validateCompactMaze(maze: CompactMaze): void {
       maze.height !== dailyV2.profiles[maze.difficulty].height
     )
       throw new Error('Invalid maze difficulty profile.');
+  } else if (maze.rulesVersion === 5) {
+    if (
+      maze.difficulty !== undefined ||
+      maze.generatorVersion !== 1 ||
+      maze.width !== gameConfig.reunionV1.width ||
+      maze.height !== gameConfig.reunionV1.height
+    )
+      throw new Error('Invalid reunion maze profile.');
   } else if (maze.difficulty !== undefined || maze.generatorVersion === 2) {
     throw new Error('Unexpected maze difficulty revision.');
   }

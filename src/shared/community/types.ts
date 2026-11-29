@@ -1,3 +1,5 @@
+import type { ReunionSummary } from '../reunion/types';
+
 export type Standing = {
   userId: string;
   effectiveEchoCost: number;
@@ -12,8 +14,15 @@ export type CommunityPreview = {
   discoveries: number;
   daysPlayed: number;
   total: number;
+  points: number;
   target: number;
   unlocked: boolean;
+  reunionRound: number;
+  completedReunions: number;
+  activeReunionId?: string;
+  lastCompletedReunionId?: string;
+  reunionSummary?: ReunionSummary;
+  ownPoints?: number;
 };
 export type CommunityMap = {
   date: string;

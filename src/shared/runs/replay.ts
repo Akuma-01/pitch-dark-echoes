@@ -9,12 +9,17 @@ import { ActionError, expand, validateActions } from './actions';
 import type { CellPosition } from '../types/maze';
 
 export function pulseReplayCost(
-  maze: Pick<Maze, 'width' | 'height' | 'difficulty'>
+  maze: Pick<Maze, 'width' | 'height' | 'difficulty' | 'rulesVersion'>
 ): number {
   const edges = maze.width * (maze.height + 1) + maze.height * (maze.width + 1);
   return 4 * (gameplayRules(maze).sonarRangeCells + 1) * 16 + edges * 2;
 }
-export function replay(maze: Maze, log: unknown) {
+export function replay(
+  maze: Maze,
+  log: unknown,
+  options: { stopAtExit?: boolean } = {}
+) {
+  const stopAtExit = options.stopAtExit ?? true;
   const checked = validateActions(log);
   const rules = gameplayRules(maze);
   const operations = checked.count + checked.pulses * pulseReplayCost(maze);
@@ -34,7 +39,7 @@ export function replay(maze: Maze, log: unknown) {
     { position: CellPosition; mount: MirrorMount; arrivedAtMs: number }
   >();
   for (const action of expand(checked.actions)) {
-    if (position.x === maze.exit.x && position.y === maze.exit.y)
+    if (stopAtExit && position.x === maze.exit.x && position.y === maze.exit.y)
       throw new ActionError('Actions after completion.');
     if (action.type === 'move') {
       const slow = Math.ceil(
@@ -87,7 +92,8 @@ export function replay(maze: Maze, log: unknown) {
     minimumTimeMs: time,
     lastMoveAtMs: lastMove,
     lastPulseAtMs: lastPulse,
-    completed: position.x === maze.exit.x && position.y === maze.exit.y,
+    completed:
+      stopAtExit && position.x === maze.exit.x && position.y === maze.exit.y,
     effectiveEchoCost:
       pulses + Math.ceil(collisions / gameConfig.run.collisionsPerEcho),
     imprintedWallIds: [...history.walls]

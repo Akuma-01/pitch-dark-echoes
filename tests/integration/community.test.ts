@@ -82,8 +82,12 @@ it('keeps distinct concurrent contributors after retry and preserves map gates a
     discoveries: 0,
     fallback: false,
     total: 3,
-    target: gameConfig.community.echoTarget,
+    points: 3,
+    target: gameConfig.community.reunionTarget,
     unlocked: false,
+    reunionRound: 0,
+    completedReunions: 0,
+    ownPoints: 1,
   });
   user = 'outsider';
   const dnf = await f.service.start(user, 'ranked', 'd');
@@ -118,7 +122,7 @@ it('counts unique IDs, ranks by cost then time, highlights tied costs and unlock
     imprintedWallIds: ['H:1:0', 'H:1:0'],
     walkedCellIds: ['C:0:0', 'C:0:0'],
   };
-  for (let i = 0; i < gameConfig.community.echoTarget; i++) {
+  for (let i = 0; i < gameConfig.community.reunionTarget; i++) {
     const result = {
       ...first,
       userId: 'player' + i,
@@ -127,7 +131,7 @@ it('counts unique IDs, ranks by cost then time, highlights tied costs and unlock
     };
     contribute(index, day, result);
     contribute(index, day, result);
-    expect(index.unlocked).toBe(i === gameConfig.community.echoTarget - 1);
+    expect(index.unlocked).toBe(i === gameConfig.community.reunionTarget - 1);
   }
   expect(day.walls['H:1:0']).toBe(index.total);
   expect(day.cells['C:0:0']).toBe(index.total);
@@ -140,7 +144,7 @@ it('counts unique IDs, ranks by cost then time, highlights tied costs and unlock
     'player5',
   ]);
   expect(board.ownRank).toBe(index.total);
-  expect(board.percentile).toBe(5);
+  expect(board.percentile).toBe(1);
   expect(displayDate(index, '2026-11-20')).toBe(today);
   const tomorrow = '2026-11-19';
   contribute(index, emptyDay(), { ...first, challengeId: tomorrow + ':v1' });

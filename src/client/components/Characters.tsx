@@ -1,6 +1,8 @@
+import type { FamilyMemberId } from '../../shared/reunion/family';
 import { copy } from '../../shared/copy';
 import {
   appearances,
+  familySilhouettes,
   limbs,
   torso,
   type Appearance,
@@ -35,6 +37,43 @@ export function Figure({
         <path d={role === 'partner' ? limbs.wave : limbs.rightArm} />
         <path d={limbs.leftLeg} />
         <path d={limbs.rightLeg} />
+      </g>
+    </svg>
+  );
+}
+
+export function FamilyFigure({
+  member,
+  discovered = true,
+}: {
+  member: FamilyMemberId;
+  discovered?: boolean;
+}) {
+  const spec = familySilhouettes[member];
+  return (
+    <svg
+      viewBox="-9 -9 18 18"
+      aria-hidden="true"
+      className={discovered ? 'family-icon' : 'family-icon missing'}
+    >
+      {spec.head && (
+        <circle
+          cx={spec.head.cx}
+          cy={spec.head.cy}
+          r={spec.head.r}
+          fill="currentColor"
+        />
+      )}
+      <g
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.45"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        {spec.paths.map((d, i) => (
+          <path key={i} d={d} />
+        ))}
       </g>
     </svg>
   );

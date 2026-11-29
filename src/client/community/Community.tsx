@@ -8,7 +8,6 @@ import type {
   Leaderboard,
   Streak,
 } from '../../shared/community/types';
-import type { SerializedMaze } from '../../shared/challenge/dailyChallenge';
 import { makeMapLayer, drawMap } from './mapLayer';
 
 async function load<T>(path: string, signal?: AbortSignal): Promise<T> {
@@ -70,14 +69,13 @@ export function CommunitySignal({
 }: {
   inDialog?: boolean;
   onDay?: (date: string) => void;
-  open?: (maze: SerializedMaze) => void;
+  open?: (roundId?: string) => void;
 }) {
   const {
     value: data,
     error,
     retry,
   } = useResource<CommunityPreview>('community/preview');
-  const [failed, setFailed] = useState(false);
   const today = data?.today;
   useEffect(() => {
     if (today) onDay?.(today);
@@ -92,43 +90,62 @@ export function CommunitySignal({
         )}
       </p>
     );
-  async function enter() {
-    try {
-      open?.(await load<SerializedMaze>('community/chamber'));
-      setFailed(false);
-    } catch {
-      setFailed(true);
-    }
-  }
+  const summary = data.reunionSummary;
   return (
     <section className="community-panel">
-      {!inDialog && <h2>{copy.communityEcho}</h2>}
+      {!inDialog && <h2>{copy.reunionTitle}</h2>}
+      <p className="muted small">{copy.reunionTagline}</p>
       <SignalGauge
         role="progressbar"
-        label={copy.chamberProgress}
-        value={Math.min(data.total, data.target)}
+        label={copy.reunionProgressLabel}
+        value={Math.min(data.points, data.target)}
         max={data.target}
       />
-      <p>{copy.echoProgress(data.total, data.target, data.daysPlayed)}</p>
+      <p>{copy.reunionPointsProgress(data.points, data.target)}</p>
+      {!data.unlocked && (
+        <p className="muted small">{copy.reunionUnlockHint}</p>
+      )}
+      {data.ownPoints !== undefined && data.ownPoints > 0 && (
+        <p className="muted small">{copy.yourContribution(data.ownPoints)}</p>
+      )}
+      <p className="muted small">
+        {copy.echoProgress(data.total, data.target, data.daysPlayed)}
+      </p>
       <p>
         {data.fallback && <strong>{copy.latest} · </strong>}
         {data.completions
           ? copy.daySignal(data.date, data.completions, data.discoveries)
           : copy.silentDay(data.date)}
       </p>
-      {data.unlocked &&
-        (open ? (
-          <button onClick={() => void enter()}>{copy.enterChamber}</button>
-        ) : (
-          <p>{copy.chamberOpen}</p>
-        ))}
-      {failed && <p role="alert">{copy.loadError}</p>}
+      {data.unlocked && (
+        <>
+          {summary && (
+            <p className="small">
+              {copy.familyFound(summary.familyFound, summary.totalMembers)} ·{' '}
+              {copy.communityExplorers(summary.explorersCount)} ·{' '}
+              {copy.mazeDiscovered(summary.mazeDiscoveredPercent)}
+            </p>
+          )}
+          {open ? (
+            <button onClick={() => open(data.activeReunionId)}>
+              {copy.enterReunion}
+            </button>
+          ) : (
+            <p>{copy.reunionOpen}</p>
+          )}
+        </>
+      )}
+      {!data.unlocked && data.lastCompletedReunionId && open && (
+        <button onClick={() => open(data.lastCompletedReunionId)}>
+          {copy.viewReunionSummary}
+        </button>
+      )}
       <button onClick={retry}>{copy.refresh}</button>
     </section>
   );
 }
 type MapReveal = { takeReveal: () => boolean; reducedMotion: boolean };
-function MapCanvas({
+export function MapCanvas({
   map,
   takeReveal,
   reducedMotion,

@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { copy } from '../../shared/copy';
-import type { RunSession } from '../game/RunSession';
+import type { ActiveSession } from '../game/RunSession';
 
 export function RunCountdown({
   session,
   stopped,
 }: {
-  session: RunSession;
+  session: Pick<ActiveSession, 'remainingMs' | 'checkTimeout'>;
   stopped: boolean;
 }) {
   const [seconds, setSeconds] = useState(() =>

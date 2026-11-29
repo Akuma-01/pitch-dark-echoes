@@ -2,6 +2,7 @@ import type { Maze } from '../../shared/maze/compactMaze';
 import { mirrorCellUnits } from '../../shared/maze/mirrorMount';
 import { offsets } from '../../shared/maze/mazeIds';
 import { gameConfig, gameplayRules } from '../../shared/config/gameConfig';
+import type { ReunionDiscovery } from '../../shared/reunion/types';
 
 import type { GameSnapshot } from './GameController';
 import { isExpanding } from './sonarVisibility';
@@ -34,6 +35,7 @@ export class GameCanvas {
   private panel = '';
   private phosphor = '';
   private amber = '';
+  private community = '';
   private temporaryWallColors: string[] = [];
   private permanentWallColors: string[] = [];
   private mirror = '';
@@ -43,11 +45,15 @@ export class GameCanvas {
   private readonly imprintTimes: Float64Array;
   private ringOpacity = 0;
   private ringWidth = 0;
+  private discoveredMembers: readonly ReunionDiscovery[] = [];
+  private readonly hideExitPartner: boolean;
   constructor(
     private readonly canvas: HTMLCanvasElement,
     private readonly maze: Maze,
-    private readonly characters: Characters = defaultCharacters
+    private readonly characters: Characters = defaultCharacters,
+    options: { hideExitPartner?: boolean } = {}
   ) {
+    this.hideExitPartner = options.hideExitPartner ?? false;
     this.context = canvas.getContext('2d');
     this.rules = gameplayRules(maze);
     this.visuals = new SonarVisuals(
@@ -62,6 +68,9 @@ export class GameCanvas {
     );
     this.resize();
   }
+  setDiscoveredMembers(members: readonly ReunionDiscovery[]): void {
+    this.discoveredMembers = members;
+  }
   resize(): void {
     this.size = this.canvas.getBoundingClientRect().width;
     this.ratio = Math.min(window.devicePixelRatio || 1, 2);
@@ -73,6 +82,7 @@ export class GameCanvas {
     this.panel = color('panel');
     this.phosphor = color('phosphor');
     this.amber = color('amber');
+    this.community = color('community');
     this.temporaryWallColors = wallFadeColors(this.panel, this.phosphor);
     this.permanentWallColors = wallFadeColors(color('imprint'), this.phosphor);
     this.mirror = color('mirror');
@@ -240,27 +250,52 @@ export class GameCanvas {
     const progress = stepProgress(step, now, reducedMotion);
     const x = margin + (from.x + (position.x - from.x) * progress + 0.5) * cell;
     const y = margin + (from.y + (position.y - from.y) * progress + 0.5) * cell;
-    const together = snapshot.phase === 'won' ? progress : 0;
+    const together = !this.hideExitPartner && snapshot.phase === 'won' ? progress : 0;
     const spacing = together * cell * 0.18;
     const scale = cell * (0.046 - together * 0.007);
     const breath = reducedMotion ? 0 : Math.sin((now * Math.PI) / 1500);
     const walking = progress < 1 ? Math.sin(Math.PI * progress) : 0;
     const stride = snapshot.steps % 2 === 0 ? walking : -walking;
+    if (!this.hideExitPartner) {
+      this.figures.draw(
+        context,
+        exitX + spacing,
+        exitY,
+        scale,
+        this.amber,
+        this.characters.partner,
+        true,
+        0,
+        -breath,
+        0
+      );
+    } else {
+      for (const member of this.discoveredMembers) {
+        const mx = margin + (member.position.x + 0.5) * cell;
+        const my = margin + (member.position.y + 0.5) * cell;
+        const overlaps =
+          member.position.x === position.x && member.position.y === position.y;
+        this.figures.drawFamilyMember(
+          context,
+          mx + (overlaps ? cell * 0.16 : 0),
+          my,
+          scale * 0.92,
+          this.community,
+          member.memberId,
+          -breath
+        );
+      }
+    }
+    const playerShift =
+      this.hideExitPartner &&
+      this.discoveredMembers.some(
+        (m) => m.position.x === position.x && m.position.y === position.y
+      )
+        ? cell * 0.16
+        : spacing;
     this.figures.draw(
       context,
-      exitX + spacing,
-      exitY,
-      scale,
-      this.amber,
-      this.characters.partner,
-      true,
-      0,
-      -breath,
-      0
-    );
-    this.figures.draw(
-      context,
-      x - spacing,
+      x - playerShift,
       y,
       scale,
       this.phosphor,

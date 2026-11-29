@@ -27,35 +27,35 @@ export async function checkUnlockedChamber(server, page, url, capture) {
   });
   try {
     await page.goto(url + 'splash.html');
-    await page.getByText('The Forgotten Chamber is open.').waitFor();
+    await page.getByText('The Reunion is open.').waitFor();
     await capture('chamber-unlocked-entry');
     await page.getByRole('button', { name: 'Enter the maze' }).click();
     const ranked = page.getByRole('button', { name: 'Start ranked attempt' });
-    const enter = page.getByRole('button', { name: 'Enter Forgotten Chamber' });
+    const enter = page.getByRole('button', { name: 'Enter The Reunion' });
     await ranked.waitFor();
     await enter.waitFor();
     await capture('chamber-unlocked-lobby');
-    const response = page.waitForResponse('**/api/community/chamber');
     await enter.click();
-    const maze = await (await response).json();
-    assert.equal(maze.challengeId, 'chamber:v1');
-    await page.getByText('Forgotten Chamber · unranked').waitFor();
+    const startExplore = page.getByRole('button', {
+      name: 'Start exploration',
+    });
+    await startExplore.waitFor();
+    await startExplore.click();
+    await page.getByText('Community exploration · 5 min').waitFor();
     await page.getByRole('button', { name: 'Send echo', exact: true }).click();
     await page.waitForTimeout(750);
     await capture('chamber-playing');
-    await page.locator('main.game').focus();
-    for (const key of keysToExit(maze)) {
-      await page.keyboard.press(key);
-      await page.waitForTimeout(170);
-    }
-    await page.getByText('Chamber exit found.').waitFor();
-    await capture('chamber-complete');
+    await page.getByRole('button', { name: 'Back to daily' }).click();
+    await startExplore.waitFor({ state: 'hidden' }).catch(() => {});
     await page.getByRole('button', { name: 'Back to daily' }).click();
     await ranked.waitFor();
     await page.reload();
     await ranked.waitFor();
     await enter.waitFor();
-    assert.deepEqual(writes, []);
+    assert.deepEqual(
+      writes.filter((p) => !p.startsWith('/api/community/reunion/')),
+      []
+    );
     assert.deepEqual(await preview(), unlocked);
     assert.equal(
       (await (await api.request('/runs/active')).json()).rankedAvailable,

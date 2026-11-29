@@ -1,8 +1,5 @@
 import { CommunitySignal, CommunityResults } from '../community/Community';
-import type {
-  DailyChallenge,
-  SerializedMaze,
-} from '../../shared/challenge/dailyChallenge';
+import type { DailyChallenge } from '../../shared/challenge/dailyChallenge';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { decodeMaze } from '../../shared/challenge/dailyChallenge';
 import type {
@@ -16,6 +13,7 @@ import { CommunityDialog } from '../components/CommunityDialog';
 import { CharacterPicker, Reunion } from '../components/Characters';
 import { CopyResult } from './CopyResult';
 import { GameScreen } from './GameScreen';
+import { ReunionGame } from './ReunionGame';
 import { SignalMark } from '../components/SignalMark';
 import { RunRequestError, RunSession, runRequest } from '../game/RunSession';
 
@@ -40,7 +38,10 @@ export function DailyGame() {
     pendingMapReveal.current = false;
     return pending;
   }, []);
-  const [chamber, setChamber] = useState<SerializedMaze>();
+  const [reunionOpen, setReunionOpen] = useState<{
+    active: boolean;
+    roundId?: string | undefined;
+  }>({ active: false });
   const [ready, setReady] = useState(false),
     [attempt, setAttempt] = useState(0),
     [error, setError] = useState('');
@@ -154,21 +155,19 @@ export function DailyGame() {
   }
   const signal = (
     <CommunityDialog label={copy.communityEcho}>
-      <CommunitySignal inDialog open={setChamber} onDay={setDay} />
+      <CommunitySignal
+        inDialog
+        open={(roundId) => setReunionOpen({ active: true, roundId })}
+        onDay={setDay}
+      />
     </CommunityDialog>
   );
-  if (chamber)
+  if (reunionOpen.active)
     return (
-      <GameScreen
+      <ReunionGame
+        initialRoundId={reunionOpen.roundId}
         preferences={preferences}
-        maze={decodeMaze(chamber)}
-        label={copy.chamberLabel}
-        wonNote={copy.chamberWon}
-        extraControl={
-          <button onClick={() => setChamber(undefined)}>
-            {copy.returnDaily}
-          </button>
-        }
+        onClose={() => setReunionOpen({ active: false })}
       />
     );
   if (run?.status === 'active' && session)
@@ -309,7 +308,12 @@ export function DailyGame() {
           )}
         </>
       )}
-      {!run && <CommunitySignal open={setChamber} onDay={setDay} />}
+      {!run && (
+        <CommunitySignal
+          open={(roundId) => setReunionOpen({ active: true, roundId })}
+          onDay={setDay}
+        />
+      )}
     </main>
   );
 }

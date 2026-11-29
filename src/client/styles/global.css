@@ -191,6 +191,16 @@ h2 {
 .exit-icon {
   color: var(--amber);
 }
+.family-icon {
+  color: var(--community);
+}
+.family-icon.missing {
+  color: var(--muted);
+  opacity: 0.6;
+}
+.reunion-counter {
+  color: var(--community);
+}
 .character-choices {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -287,6 +297,9 @@ h2 {
 .feedback [data-feedback='collision'],
 .feedback [data-feedback='won'] {
   color: var(--amber);
+}
+.feedback [data-feedback='discovery'] {
+  color: var(--community);
 }
 .control-row {
   display: flex;
@@ -652,4 +665,53 @@ h2 {
 .map-notes p + p {
   margin-top: var(--s2);
   color: var(--text);
+}
+.reunion-screen {
+  align-content: start;
+  justify-items: stretch;
+  gap: var(--s3);
+}
+.reunion-stats {
+  font-variant-numeric: tabular-nums;
+}
+.reunion-outcome {
+  border-inline-start: var(--focus) solid var(--amber);
+  padding-inline-start: var(--s3);
+  display: grid;
+  gap: var(--s1);
+}
+.family-roster {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s2);
+}
+.family-roster li {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--s2);
+  padding: var(--s2);
+  background: var(--panel);
+  border: var(--line) solid var(--imprint);
+  border-radius: var(--radius);
+}
+.family-roster li.family-found {
+  border-color: var(--community);
+}
+.family-roster svg {
+  width: 24px;
+  height: 24px;
+}
+.reunion-map {
+  display: grid;
+  gap: var(--s2);
+}
+.reunion-map canvas {
+  width: 100%;
+  max-width: 260px;
+  height: auto;
+  background: var(--ink);
+  border: var(--line) solid var(--imprint);
 }

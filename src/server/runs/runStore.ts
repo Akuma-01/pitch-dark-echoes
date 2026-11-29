@@ -1,3 +1,4 @@
+import type { StoredReunionAttempt } from '../reunion/reunionService';
 import {
   contribute,
   dayKey,
@@ -21,6 +22,7 @@ export type StoredRun = PublicRun & {
 };
 export type UserRuns = {
   current?: StoredRun;
+  reunionAttempt?: StoredReunionAttempt;
   ranked: Record<
     string,
     {

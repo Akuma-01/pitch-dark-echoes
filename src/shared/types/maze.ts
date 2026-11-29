@@ -2,7 +2,7 @@ import type { Difficulty } from '../config/gameConfig';
 export type Direction = 'N' | 'E' | 'S' | 'W';
 export type CellPosition = Readonly<{ x: number; y: number }>;
 export type WallSegment = Readonly<{ id: string; material: 'solid' }>;
-export type RulesVersion = 1 | 2 | 3 | 4;
+export type RulesVersion = 1 | 2 | 3 | 4 | 5;
 export type MazeDefinition = Readonly<{
   challengeId: string;
   generatorVersion: number;

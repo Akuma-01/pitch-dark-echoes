@@ -1,4 +1,7 @@
-import type { RunSession } from '../game/RunSession';
+import type { ActiveSession, RunSession } from '../game/RunSession';
+import type { ReunionSession } from '../game/ReunionSession';
+import type { ReunionDiscovery } from '../../shared/reunion/types';
+import { familyMemberIds } from '../../shared/reunion/family';
 import type { CompactMaze } from '../../shared/maze/compactMaze';
 import { gameConfig } from '../../shared/config/gameConfig';
 import {
@@ -13,7 +16,7 @@ import { toCompactMaze } from '../../shared/maze/compactMaze';
 import { createMirrorMaze } from '../../shared/maze/mirrorMaze';
 import { CommunityDialog } from '../components/CommunityDialog';
 import { EndRankedAttempt } from '../components/EndRankedAttempt';
-import { Figure, Reunion } from '../components/Characters';
+import { FamilyFigure, Figure, Reunion } from '../components/Characters';
 import { MovementPad } from '../components/MovementPad';
 import { GameCanvas } from '../game/GameCanvas';
 import { GameController } from '../game/GameController';
@@ -34,6 +37,7 @@ export function GameScreen({
   runError,
   retryVerification,
   session,
+  reunion,
 }: {
   extraControl?: ReactNode;
   maze?: CompactMaze;
@@ -43,39 +47,61 @@ export function GameScreen({
   runError?: string;
   retryVerification?: () => void;
   session?: RunSession;
+  reunion?: {
+    session: ReunionSession;
+    discoveries: readonly ReunionDiscovery[];
+    discoveryBanner?: string | undefined;
+    clearBanner?: () => void;
+    back: () => void;
+  };
 }) {
+  const activeSession: ActiveSession | undefined = reunion?.session ?? session;
   const [controller] = useState(() => {
     const game = new GameController(
       maze ?? toCompactMaze(createMirrorMaze()),
-      () => performance.now()
+      () => performance.now(),
+      { stopAtExit: !reunion }
     );
-    if (session?.actions.length) game.restore(session.actions);
+    if (activeSession?.actions.length) game.restore(activeSession.actions);
     return game;
   });
   const snapshot = useSyncExternalStore(
     controller.subscribe,
     controller.getSnapshot
   );
+  const clearBanner = reunion?.clearBanner;
+  const clearReunionBanner = useRef(clearBanner);
   useEffect(() => {
-    if (!session) return;
-    controller.setActionListener(session.record, (action) =>
-      session.awaitingFirstCheckpoint ? 'pending' : session.canRecord(action)
+    clearReunionBanner.current = clearBanner;
+  }, [clearBanner]);
+  useEffect(() => {
+    if (!activeSession) return;
+    controller.setActionListener(
+      (action) => {
+        clearReunionBanner.current?.();
+        activeSession.record(action);
+      },
+      (action) =>
+        activeSession.awaitingFirstCheckpoint
+          ? 'pending'
+          : activeSession.canRecord(action)
     );
-    if (session.awaitingFirstCheckpoint) void session.flush();
+    if (activeSession.awaitingFirstCheckpoint) void activeSession.flush();
     const hide = () => {
-      if (document.hidden) void session.flush(true);
+      if (document.hidden) void activeSession.flush(true);
     };
     document.addEventListener('visibilitychange', hide);
     return () => {
       controller.setActionListener(undefined);
       document.removeEventListener('visibilitychange', hide);
     };
-  }, [controller, session]);
+  }, [controller, activeSession]);
   useEffect(() => {
     if (session && snapshot.phase === 'won') void session.submit();
   }, [session, snapshot.phase]);
   const audio = useRef<AudioEngine | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const rendererRef = useRef<GameCanvas | null>(null);
   const screen = useRef<HTMLElement>(null);
   const resultHeading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -104,14 +130,17 @@ export function GameScreen({
   useEffect(() => {
     audio.current?.setMuted(preferences.muted);
   }, [preferences.muted]);
+  const isReunion = Boolean(reunion);
   useEffect(() => {
     const element = canvas.current;
     if (!element) return;
     const renderer = new GameCanvas(
       element,
       controller.maze,
-      preferences.characters
+      preferences.characters,
+      { hideExitPartner: isReunion }
     );
+    rendererRef.current = renderer;
     let frame = 0;
     let idleTimer: number | undefined;
     const schedule = () => {
@@ -164,13 +193,20 @@ export function GameScreen({
       window.removeEventListener('blur', stopMovement);
       window.removeEventListener('pagehide', stopMovement);
       renderer.dispose();
+      rendererRef.current = null;
       observer.disconnect();
       unsubscribe();
       window.clearTimeout(idleTimer);
       cancelAnimationFrame(frame);
       document.removeEventListener('visibilitychange', visibility);
     };
-  }, [controller, preferences.reducedMotion, preferences.characters]);
+  }, [controller, preferences.reducedMotion, preferences.characters, isReunion]);
+  const reunionDiscoveries = reunion?.discoveries;
+  useEffect(() => {
+    if (reunionDiscoveries) {
+      rendererRef.current?.setDiscoveredMembers(reunionDiscoveries);
+    }
+  }, [reunionDiscoveries]);
   useEffect(() => {
     if (snapshot.phase === 'won')
       resultHeading.current?.focus({ preventScroll: true });
@@ -190,8 +226,8 @@ export function GameScreen({
     }
   }
   function restart() {
-    if (session) {
-      void session.abandon();
+    if (activeSession) {
+      void activeSession.abandon();
       return;
     }
     audio.current?.silence();
@@ -199,10 +235,12 @@ export function GameScreen({
     screen.current?.focus({ preventScroll: true });
   }
   let feedback: string = copy[snapshot.feedback];
-  if (
-    session?.timed &&
+  if (reunion?.discoveryBanner) {
+    feedback = reunion.discoveryBanner;
+  } else if (
+    activeSession?.timed &&
     snapshot.feedback === 'ready' &&
-    !session.actions.length
+    !activeSession.actions.length
   )
     feedback = copy.clockHint;
   else if (session && snapshot.feedback === 'won') feedback = copy.exitReached;
@@ -273,7 +311,13 @@ export function GameScreen({
     >
       <header className="game-header">
         <div>
-          <h1>{session ? copy.searchTitle : copy.titleMain}</h1>
+          <h1>
+            {reunion
+              ? copy.reunionTitle
+              : session
+                ? copy.searchTitle
+                : copy.titleMain}
+          </h1>
           <p>
             {label ?? copy.prototype}
             {controller.maze.difficulty && (
@@ -301,7 +345,7 @@ export function GameScreen({
               </button>
             </div>
             <div className="game-help">
-              <p>{copy.enterHelp}</p>
+              <p>{reunion ? copy.reunionExploreHelp : copy.enterHelp}</p>
               <p>
                 <span className="keyboard-hint">{copy.echoHelp}</span>
                 <span className="touch-hint">{copy.touchControls}</span>
@@ -317,8 +361,16 @@ export function GameScreen({
           {session?.run.mode === 'ranked' && snapshot.phase === 'playing' && (
             <EndRankedAttempt session={session} />
           )}
-          {(!session ||
-            (session.run.mode === 'practice' &&
+          {reunion && (
+            <>
+              <button onClick={() => void reunion.session.abandon()}>
+                {copy.endExploration}
+              </button>
+              <button onClick={reunion.back}>{copy.returnDaily}</button>
+            </>
+          )}
+          {(!activeSession ||
+            (session?.run.mode === 'practice' &&
               snapshot.phase === 'playing')) && (
             <button onClick={restart}>
               {session ? copy.endAttempt : copy.reset}
@@ -332,18 +384,28 @@ export function GameScreen({
             <Figure role="player" appearance={preferences.characters.player} />
             {copy.player}
           </span>
-          <span>
-            <Figure
-              role="partner"
-              appearance={preferences.characters.partner}
-            />
-            {copy.findPartner}
-          </span>
+          {reunion ? (
+            <span className="reunion-counter">
+              <FamilyFigure member="mother" />
+              {copy.familyFound(
+                reunion.discoveries.length,
+                familyMemberIds.length
+              )}
+            </span>
+          ) : (
+            <span>
+              <Figure
+                role="partner"
+                appearance={preferences.characters.partner}
+              />
+              {copy.findPartner}
+            </span>
+          )}
         </div>
         <div className="game-counters">
-          {session?.timed && (
+          {activeSession?.timed && (
             <RunCountdown
-              session={session}
+              session={activeSession}
               stopped={snapshot.phase === 'won'}
             />
           )}
@@ -358,15 +420,23 @@ export function GameScreen({
           className="board"
           role="img"
           aria-label={
-            copy.board +
-            ' ' +
-            copy.destination(controller.maze.exit.x, controller.maze.exit.y)
+            reunion
+              ? copy.reunionBoard
+              : copy.board +
+                ' ' +
+                copy.destination(controller.maze.exit.x, controller.maze.exit.y)
           }
         />
       </div>
       <div className="game-panel">
         <div className="feedback">
-          <p role="status" aria-atomic="true" data-feedback={snapshot.feedback}>
+          <p
+            role="status"
+            aria-atomic="true"
+            data-feedback={
+              reunion?.discoveryBanner ? 'discovery' : snapshot.feedback
+            }
+          >
             <span key={`${snapshot.attempts}:${snapshot.pulseCount}`}>
               {feedback}
               <span className="sr-only">
@@ -376,11 +446,11 @@ export function GameScreen({
             </span>
           </p>
         </div>
-        {session && runError && runError !== copy.submitFailed && (
+        {activeSession && runError && runError !== copy.submitFailed && (
           <div className="run-recovery">
             <p role="alert">{runError}</p>
             {runError === copy.clockFailed && (
-              <button onClick={() => void session.checkTimeout()}>
+              <button onClick={() => void activeSession.checkTimeout()}>
                 {copy.retry}
               </button>
             )}
@@ -388,7 +458,7 @@ export function GameScreen({
               <button
                 onClick={() => {
                   screen.current?.focus({ preventScroll: true });
-                  void session.flush(true);
+                  void activeSession.flush(true);
                 }}
               >
                 {copy.retrySave}

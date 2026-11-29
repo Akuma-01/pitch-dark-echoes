@@ -1,6 +1,28 @@
 export const gameConfig = {
-  community: { minFullDay: 3, echoTarget: 20 },
+  community: {
+    minFullDay: 3,
+    echoTarget: 20,
+    reunionTarget: 100,
+    legacyPoints: 1,
+  },
   chamberV1: { seed: 43581, width: 14, height: 14, mirrorCount: 10 },
+  reunionV1: {
+    width: 19,
+    height: 19,
+    minTurns: 24,
+    minBranches: 14,
+    minDeadEndPercent: 7,
+    maxDeadEndPercent: 25,
+    mirrorCount: 22,
+    sonarRangeCells: 6,
+    imprintMaxRadiusCells: 4,
+    revealHoldMs: 2800,
+    minTargetDistanceFromStart: 7,
+    minTargetSeparation: 6,
+    maxGenerationAttempts: 64,
+    checkpointActions: 8,
+    idleFlushMs: 450,
+  },
   run: {
     requestTimeoutMs: 10000,
     challengeDurationMs: 5 * 60 * 1000,
@@ -29,7 +51,7 @@ export const gameConfig = {
   moveCooldownMs: 150,
   sonarRangeCells: 6,
   dailyRulesVersion: 3,
-  imprintDetections: { 1: 2, 2: 3, 3: 3, 4: 3 },
+  imprintDetections: { 1: 2, 2: 3, 3: 3, 4: 3, 5: 3 },
   imprintMaxRadiusCells: 6,
   imprintRadiiCells: [0, 2, 3, 4, 5, 6],
   reflectionFrequencyHz: 880,
@@ -114,11 +136,17 @@ export const dailyV2 = {
   },
 } as const;
 
-// Rules v4 pins these profiles. Publish a new revision before changing them.
-export function gameplayRules(maze: { difficulty?: Difficulty }) {
-  const profile = maze.difficulty
-    ? dailyV2.profiles[maze.difficulty]
-    : gameConfig;
+// Rules v4 pins these profiles; rules v5 pins The Reunion profile. Publish a new revision before changing them.
+export function gameplayRules(maze: {
+  difficulty?: Difficulty;
+  rulesVersion?: number;
+}) {
+  const profile =
+    maze.rulesVersion === 5
+      ? gameConfig.reunionV1
+      : maze.difficulty
+        ? dailyV2.profiles[maze.difficulty]
+        : gameConfig;
   const expansionMs = profile.sonarRangeCells * gameConfig.sonarStepMs;
   return {
     sonarRangeCells: profile.sonarRangeCells,

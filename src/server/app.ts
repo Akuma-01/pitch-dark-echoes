@@ -1,4 +1,6 @@
 import { communityRoutes } from './community/routes';
+import { createReunionRoutes } from './reunion/reunionRoutes';
+import { ReunionService } from './reunion/reunionService';
 import { createRunRoutes } from './runs/runRoutes';
 import { RunService } from './runs/runService';
 import { redisRunStore } from './runs/runStore';
@@ -13,6 +15,14 @@ import type { BootstrapResponse } from '../shared/types/api';
 import { telemetryConfig } from '../shared/config/telemetryConfig';
 
 export const app = new Hono();
+app.route(
+  '/api/community/reunion',
+  createReunionRoutes(
+    () =>
+      new ReunionService(redis, () => settings.get('MAZE_SEED_SECRET')),
+    () => context.userId
+  )
+);
 app.route(
   '/api',
   communityRoutes(

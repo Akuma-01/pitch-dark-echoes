@@ -70,7 +70,7 @@ export class GameController {
   }
   restore(actions: readonly RleAction[]): void {
     this.clearMovement();
-    const state = replay(this.maze, actions);
+    const state = replay(this.maze, actions, { stopAtExit: this.stopAtExit });
     this.history = state.history;
     const now = this.now();
     // Resume a legal continuation of the minimum replay timeline, never skip its cooldowns.
@@ -102,13 +102,16 @@ export class GameController {
   private lastAttempt = -Infinity;
   private lastPulse = -Infinity;
   private readonly rules: ReturnType<typeof gameplayRules>;
+  private readonly stopAtExit: boolean;
   private snapshot: GameSnapshot;
   private listeners = new Set<() => void>();
 
   constructor(
     readonly maze: Maze,
-    private readonly now: () => number
+    private readonly now: () => number,
+    options: { stopAtExit?: boolean } = {}
   ) {
+    this.stopAtExit = options.stopAtExit ?? true;
     this.rules = gameplayRules(maze);
     this.snapshot = this.initial();
   }
@@ -151,24 +154,21 @@ export class GameController {
     this.lastAttempt = now;
     const from = this.snapshot.position;
     const result = simulateMove(this.maze, from, direction);
+    const won = this.stopAtExit && result.reachedExit;
     // Finish at the cell centre before another legal step can turn a corner.
     const durationMs = Math.min(
       delay,
       Math.max(gameConfig.moveCooldownMs, expansionEnd - now)
     );
-    if (result.reachedExit) this.clearMovement();
+    if (won) this.clearMovement();
     this.snapshot = {
       ...this.snapshot,
       position: result.position,
       step: result.collision ? null : { from, startedAtMs: now, durationMs },
       steps: this.snapshot.steps + (result.collision ? 0 : 1),
       attempts: this.snapshot.attempts + 1,
-      feedback: result.reachedExit
-        ? 'won'
-        : result.collision
-          ? 'collision'
-          : 'moved',
-      phase: result.reachedExit ? 'won' : 'playing',
+      feedback: won ? 'won' : result.collision ? 'collision' : 'moved',
+      phase: won ? 'won' : 'playing',
     };
     this.computer?.prepare(this.snapshot.position);
     this.actionListener?.({ type: 'move', direction });

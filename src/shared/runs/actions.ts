@@ -1,6 +1,14 @@
 import { gameConfig } from '../config/gameConfig';
 import type { Direction } from '../types/maze';
-export class ActionError extends Error {}
+import type { VerificationReasonCode } from './types';
+export class ActionError extends Error {
+  constructor(
+    message: string,
+    readonly code: VerificationReasonCode = 'INVALID_ACTIONS'
+  ) {
+    super(message);
+  }
+}
 export type Action = { type: 'move'; direction: Direction } | { type: 'sonar' };
 export type RleAction =
   { type: 'move'; direction: Direction; steps: number } | { type: 'sonar' };

@@ -58,20 +58,27 @@ describe('run issuance, checkpointing and verification', () => {
     expect(recovered.sequence).toBe(1);
     expect(recovered.actions).toEqual(request.actions);
   });
-  it('keeps the verified result stable across simultaneous submissions and retry', async () => {
+  it('keeps the verified result stable across simultaneous submissions and retry without double counting', async () => {
     const f = fixture(),
       run = await f.service.start('a', 'ranked', 's');
     f.advance(10000);
-    const outcomes = await Promise.allSettled([
+    const [first, second] = await Promise.all([
       f.service.submit('a', run.runId, winning),
       f.service.submit('a', run.runId, winning),
     ]);
-    expect(outcomes.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(first.status).toBe('verified');
+    expect(second.status).toBe('verified');
+    expect([first.verificationState, second.verificationState].sort()).toEqual([
+      'already_recorded',
+      'verified',
+    ]);
     const result = (await f.service.active('a')).run!.result;
+    expect(first.result).toEqual(result);
+    expect(second.result).toEqual(result);
     f.advance(1000);
-    expect((await f.service.submit('a', run.runId, winning)).result).toEqual(
-      result
-    );
+    const retried = await f.service.submit('a', run.runId, winning);
+    expect(retried.verificationState).toBe('already_recorded');
+    expect(retried.result).toEqual(result);
   });
 
   it('allows one ranked start, resumes it, and prevents early practice', async () => {
@@ -123,7 +130,10 @@ describe('run issuance, checkpointing and verification', () => {
     expect(verified.result?.completionTimeMs).toBe(10000);
     expect(verified.result?.effectiveEchoCost).toBe(1);
     f.advance(1000);
-    expect(await f.service.submit('a', run.runId, winning)).toEqual(verified);
+    const duplicate = await f.service.submit('a', run.runId, winning);
+    expect(duplicate.status).toBe('verified');
+    expect(duplicate.verificationState).toBe('already_recorded');
+    expect(duplicate.result).toEqual(verified.result);
     await expect(f.service.submit('a', run.runId, [])).rejects.toThrow('ended');
     const communityBefore = [...f.redis.values].filter(([key]) =>
       key.startsWith('community:')

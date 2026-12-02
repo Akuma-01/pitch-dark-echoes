@@ -48,8 +48,18 @@ export const copy = {
     hard: 'Emotionally unavailable.',
   },
   objective: 'Find your fictional soulmate.',
+  searchSubtitle: 'Love is blind. Apparently, so are you.',
   timedObjective: 'Find your fictional soulmate in five minutes.',
   searchIntro: 'You can’t see them. Send an echo to find your way.',
+  dailyChallengeLabel: (date?: string) =>
+    date ? `Daily challenge · ${date} UTC` : 'Daily challenge',
+  dailyWaiting: 'Today’s maze is waiting for you.',
+  statVerifiedReunions: 'Verified reunions',
+  statAvgClearTime: 'Avg clear time',
+  statTimeLimitValue: '05:00',
+  statTimeLimitLabel: 'Challenge limit',
+  statImprintValue: '3 echoes',
+  statImprintLabel: 'To imprint walls',
   duration: elapsed,
   timeLeft: 'Time remaining',
   timeUp: 'Time’s up',
@@ -63,7 +73,7 @@ export const copy = {
   reloadRun: 'Reload saved run',
   rankedRules:
     'One ranked attempt today. Use at least one echo. Ending or letting it expire counts as an unfinished attempt.',
-  startRanked: 'Start ranked attempt',
+  startRanked: 'Find them',
   startPractice: 'Start practice',
   endHeading: 'End this ranked attempt?',
   endDetail:
@@ -72,8 +82,20 @@ export const copy = {
   ending: 'Ending attempt…',
   endFailed: 'Could not confirm the end of this attempt. Try again.',
   endAttempt: 'End attempt',
-  exitReached: 'Partner found.',
-  verifying: 'Checking your run…',
+  exitReached: 'Partner found!',
+  verifying: 'Recording your run…',
+  verificationVerified: 'Run verified and recorded.',
+  verificationPending: 'Run saved on this device — not confirmed yet.',
+  verificationPendingNetwork:
+    'No connection — run saved on this device. Retry when online.',
+  verificationPendingTimeout:
+    'Verification timed out — run saved on this device. Retry safely.',
+  verificationPendingServer:
+    'Server unavailable — run saved on this device. Retry safely.',
+  verificationPendingAuth:
+    'Sign in to Reddit to finish recording your saved run.',
+  verificationRejected: 'Run could not be verified as ranked.',
+  partnerReachedNote: 'Confirming your route with the server.',
   runEnded: 'Attempt ended',
   expiredRun: 'Time ran out. This attempt has ended without a result.',
   rejectedRun:
@@ -83,7 +105,7 @@ export const copy = {
     'Another checkpoint differs from this session. Reload to recover it.',
   runLimit: 'Run limit reached. End this attempt to play again in practice.',
   syncFailed: 'Progress could not sync. Keep this page open and retry saving.',
-  submitFailed: 'Verification could not finish. Retry with this same run.',
+  submitFailed: 'Run saved on this device — not confirmed yet.',
   retrySave: 'Retry saving',
   retrySubmit: 'Retry verification',
   rankedLabel: 'Ranked attempt',
@@ -237,7 +259,7 @@ Echo cost: ${result.effectiveEchoCost} · Collisions: ${result.collisions}`;
   slowed: 'Echo expanding. Moving at 55%.',
   mute: 'Mute sound',
   reduceMotion: 'Reduce motion',
-  touchControls: 'Tap to step. Hold to walk.',
+  touchControls: 'Drag the joystick to walk.',
   board:
     'Dark maze. You are the cyan walker. Your amber partner has one hand raised. Send an echo with Space or the button to reveal walls. Move with arrow keys, WASD, or direction buttons.',
   position: (x: number, y: number) => `Column ${x + 1}, row ${y + 1}.`,

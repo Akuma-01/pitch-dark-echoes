@@ -6,6 +6,7 @@ import type { CompactMaze } from '../../shared/maze/compactMaze';
 import { gameConfig } from '../../shared/config/gameConfig';
 import {
   type ReactNode,
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -17,7 +18,7 @@ import { createMirrorMaze } from '../../shared/maze/mirrorMaze';
 import { CommunityDialog } from '../components/CommunityDialog';
 import { EndRankedAttempt } from '../components/EndRankedAttempt';
 import { FamilyFigure, Figure, Reunion } from '../components/Characters';
-import { MovementPad } from '../components/MovementPad';
+import { VirtualJoystick } from '../components/VirtualJoystick';
 import { GameCanvas } from '../game/GameCanvas';
 import { GameController } from '../game/GameController';
 import { SonarComputer } from '../game/SonarComputer';
@@ -27,6 +28,8 @@ import { AudioEngine } from '../audio/AudioEngine';
 import type { usePreferences } from '../game/usePreferences';
 
 import { RunCountdown } from '../components/RunCountdown';
+
+const noopSubscribe = () => () => {};
 
 export function GameScreen({
   maze,
@@ -68,6 +71,10 @@ export function GameScreen({
   const snapshot = useSyncExternalStore(
     controller.subscribe,
     controller.getSnapshot
+  );
+  const verification = useSyncExternalStore(
+    session ? session.subscribeVerification : noopSubscribe,
+    () => session?.getVerification()
   );
   const clearBanner = reunion?.clearBanner;
   const clearReunionBanner = useRef(clearBanner);
@@ -152,7 +159,12 @@ export function GameScreen({
       const now = performance.now();
       controller.advance(now);
       const state = controller.getSnapshot();
-      const walking = renderer.draw(state, now, preferences.reducedMotion);
+      const walking = renderer.draw(
+        state,
+        now,
+        preferences.reducedMotion,
+        controller.getVisualState()
+      );
       if (
         walking ||
         controller.walkingInputActive ||
@@ -234,6 +246,20 @@ export function GameScreen({
     controller.reset();
     screen.current?.focus({ preventScroll: true });
   }
+  const holdJoystick = useCallback(
+    (source: string | number, direction: Parameters<GameController['move']>[0]) =>
+      controller.holdMovement(source, direction),
+    [controller]
+  );
+  const releaseJoystick = useCallback(
+    (source: string | number) => controller.releaseMovement(source),
+    [controller]
+  );
+  const stepJoystick = useCallback(
+    (direction: Parameters<GameController['move']>[0]) =>
+      controller.move(direction),
+    [controller]
+  );
   let feedback: string = copy[snapshot.feedback];
   if (reunion?.discoveryBanner) {
     feedback = reunion.discoveryBanner;
@@ -243,7 +269,8 @@ export function GameScreen({
     !activeSession.actions.length
   )
     feedback = copy.clockHint;
-  else if (session && snapshot.feedback === 'won') feedback = copy.exitReached;
+  else if (session && snapshot.feedback === 'won')
+    feedback = copy.partnerReachedNote;
   else if (snapshot.feedback === 'echoSent') {
     if (snapshot.expanding) feedback = copy.slowed;
     else if (snapshot.pulseCount === 1 && !snapshot.pulses.length)
@@ -446,7 +473,11 @@ export function GameScreen({
             </span>
           </p>
         </div>
-        {activeSession && runError && runError !== copy.submitFailed && (
+        {activeSession &&
+          runError &&
+          snapshot.phase !== 'won' &&
+          verification?.state !== 'pending' &&
+          runError !== copy.submitFailed && (
           <div className="run-recovery">
             <p role="alert">{runError}</p>
             {runError === copy.clockFailed && (
@@ -486,13 +517,35 @@ export function GameScreen({
               )}
             </h2>
             {session ? (
-              runError === copy.submitFailed ? (
+              verification?.state === 'pending' ||
+              (verification?.state === 'submitting' && verification.retried) ? (
                 <>
-                  <p role="alert">{copy.submitFailed}</p>
-                  <button className="primary" onClick={retryVerification}>
-                    {copy.retrySubmit}
+                  <p role="status">
+                    {verification.state === 'submitting'
+                      ? copy.verifying
+                      : copy.verificationPending}
+                  </p>
+                  {verification.state === 'pending' &&
+                    verification.message &&
+                    verification.message !== copy.verificationPending && (
+                      <p role="alert" className="muted small">
+                        {verification.message}
+                      </p>
+                    )}
+                  <button
+                    className="primary"
+                    disabled={verification.state === 'submitting'}
+                    onClick={retryVerification}
+                  >
+                    {verification.state === 'submitting'
+                      ? copy.verifying
+                      : copy.retrySubmit}
                   </button>
                 </>
+              ) : verification?.state === 'rejected' ? (
+                <p role="alert">
+                  {verification.message ?? copy.verificationRejected}
+                </p>
               ) : (
                 <p role="status">{copy.verifying}</p>
               )
@@ -508,8 +561,24 @@ export function GameScreen({
           </section>
         ) : (
           <div className="control-row">
+            <VirtualJoystick
+              reducedMotion={preferences.reducedMotion}
+              onHold={holdJoystick}
+              onRelease={releaseJoystick}
+              onMove={stepJoystick}
+            />
             <div className="sonar-controls">
-              <button className="primary echo-button" onClick={sendEcho}>
+              <button
+                className="primary echo-button"
+                onPointerDown={(event) => {
+                  if (event.pointerType === 'mouse' && event.button !== 0)
+                    return;
+                  sendEcho();
+                }}
+                onClick={(event) => {
+                  if (event.detail === 0) sendEcho();
+                }}
+              >
                 <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
                   <circle cx="12" cy="12" r="3" fill="currentColor" />
                   <path
@@ -518,17 +587,10 @@ export function GameScreen({
                     strokeWidth="2"
                   />
                 </svg>
-                {copy.sendEcho}
+                <span>{copy.sendEcho}</span>
               </button>
               {extraControl}
             </div>
-            <MovementPad
-              onHold={(source, direction) =>
-                controller.holdMovement(source, direction)
-              }
-              onRelease={(source) => controller.releaseMovement(source)}
-              onMove={(direction) => controller.move(direction)}
-            />
           </div>
         )}
       </div>

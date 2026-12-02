@@ -5,7 +5,16 @@ import { ActionError } from '../../shared/runs/actions';
 import { Hono } from 'hono';
 import { gameConfig } from '../../shared/config/gameConfig';
 import { RunError, type RunService, type RunStartStage } from './runService';
-import type { SyncRequest } from '../../shared/runs/types';
+import type { SyncRequest, VerificationReasonCode } from '../../shared/runs/types';
+
+function reasonForStatus(status: number): VerificationReasonCode {
+  if (status === 401) return 'AUTH_REQUIRED';
+  if (status === 404) return 'RUN_NOT_FOUND';
+  if (status === 409) return 'RUN_CONFLICT';
+  if (status === 413) return 'PAYLOAD_TOO_LARGE';
+  if (status === 422) return 'INVALID_ACTIONS';
+  return 'INVALID_ACTIONS';
+}
 export function createRunRoutes(
   service: () => RunService,
   identity: () => string | undefined,
@@ -21,16 +30,59 @@ export function createRunRoutes(
   app.use('*', async (c, next) => {
     c.header('Cache-Control', 'no-store');
     if (!identity())
-      return c.json({ error: 'Sign in to play a ranked run.' }, 401);
+      return c.json(
+        {
+          error: 'Sign in to play a ranked run.',
+          code: 'AUTH_REQUIRED',
+          reasonCode: 'AUTH_REQUIRED',
+          verificationState: 'pending',
+        },
+        401
+      );
     await next();
     c.header('X-Run-Time', String(now()));
   });
   app.onError((error, c) => {
-    if (error instanceof RunError)
-      return c.json({ error: error.message }, error.status);
+    if (error instanceof RunError) {
+      if (c.req.path === '/start' || c.req.path.endsWith('/start')) {
+        return c.json({ error: error.message }, error.status);
+      }
+      const reasonCode = error.code ?? reasonForStatus(error.status);
+      const verificationState =
+        error.status === 400 || error.status === 413 || error.status === 422
+          ? 'rejected'
+          : 'pending';
+      return c.json(
+        {
+          error: error.message,
+          code: reasonCode,
+          reasonCode,
+          verificationState,
+        },
+        error.status
+      );
+    }
     const stage = c.get('startStage');
-    if (!stage)
-      return c.json({ error: 'Run request failed. Retry safely.' }, 503);
+    const requestId = randomUUID();
+    if (!stage) {
+      console.error('Run request failed', {
+        path: c.req.path,
+        requestId,
+        code: 'SERVER_UNAVAILABLE',
+        message: error instanceof Error ? error.message : String(error),
+      });
+      c.header('X-Request-ID', requestId);
+      return c.json(
+        {
+          error: 'Run request failed. Retry safely.',
+          code: 'SERVER_UNAVAILABLE',
+          reasonCode: 'SERVER_UNAVAILABLE',
+          verificationState: 'pending',
+          requestId,
+        },
+        503
+      );
+    }
 
     const missingSeed = error instanceof ChallengeConfigurationError;
     const code = missingSeed
@@ -39,7 +91,6 @@ export function createRunRoutes(
         ? 'DAILY_CHALLENGE_UNAVAILABLE'
         : 'RUN_START_UNAVAILABLE';
     // Use a server-generated incident ID. Client idempotency keys are arbitrary input.
-    const requestId = randomUUID();
     console.error('Run start failed', {
       operation: 'start',
       stage: missingSeed ? 'challenge.seed' : stage,

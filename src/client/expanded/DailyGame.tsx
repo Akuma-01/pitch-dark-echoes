@@ -14,7 +14,7 @@ import { CharacterPicker, Reunion } from '../components/Characters';
 import { CopyResult } from './CopyResult';
 import { GameScreen } from './GameScreen';
 import { ReunionGame } from './ReunionGame';
-import { SignalMark } from '../components/SignalMark';
+import { SearchStartScreen } from './SearchStartScreen';
 import { RunRequestError, RunSession, runRequest } from '../game/RunSession';
 
 import { RunClock } from '../game/RunClock';
@@ -181,6 +181,7 @@ export function DailyGame() {
         extraControl={signal}
         runError={error}
         retryVerification={() => {
+          if (session.verification?.state === 'submitting') return;
           setError('');
           void session.submit();
         }}
@@ -189,22 +190,34 @@ export function DailyGame() {
   const timedOut =
     run?.status === 'expired' && run.firstActionAtMs !== undefined;
   const saved = timedOut ? validateActions(run.actions) : undefined;
+  if (!run) {
+    return (
+      <SearchStartScreen
+        daily={daily}
+        day={day}
+        ready={ready}
+        starting={starting}
+        error={error}
+        preferences={preferences}
+        onStart={() => void start(available ? 'ranked' : 'practice')}
+        onRetry={() => {
+          setError('');
+          setAttempt((n) => n + 1);
+        }}
+        onOpenReunion={(roundId) => setReunionOpen({ active: true, roundId })}
+        onDay={setDay}
+      />
+    );
+  }
   return (
-    <main
-      className={
-        run ? 'screen status-screen run-result' : 'screen status-screen'
-      }
-    >
-      {!run && <SignalMark />}
+    <main className="screen status-screen run-result">
       <h1>
-        {run
-          ? run.status === 'verified'
-            ? copy.exitReached
-            : timedOut
-              ? copy.timeUp
-              : copy.runEnded
-          : copy.gameTitle}
-        {run?.status === 'verified' && (
+        {run.status === 'verified'
+          ? copy.exitReached
+          : timedOut
+            ? copy.timeUp
+            : copy.runEnded}
+        {run.status === 'verified' && (
           <Reunion
             characters={preferences.characters}
             animate={
@@ -213,9 +226,6 @@ export function DailyGame() {
           />
         )}
       </h1>
-      {!run && (
-        <p>{daily?.difficulty ? copy.timedObjective : copy.objective}</p>
-      )}
       {!ready && !error && <p role="status">{copy.loading}</p>}
       {error && (
         <>
@@ -232,45 +242,41 @@ export function DailyGame() {
       )}
       {ready && (
         <>
-          {run && (
-            <section>
-              <p className="muted">
-                {copy.searchDate(run.challenge.challenge.utcDate)}
+          <section>
+            <p className="muted">
+              {copy.searchDate(run.challenge.challenge.utcDate)}
+            </p>
+            <p>
+              {run.mode === 'practice' ? copy.practiceLabel : copy.rankedLabel}
+            </p>
+            {run.status === 'verified' && run.result && (
+              <p className="result-score">
+                {copy.resultSummary(
+                  run.result.effectiveEchoCost,
+                  run.result.collisions,
+                  run.result.completionTimeMs
+                )}
               </p>
-              <p>
-                {run.mode === 'practice'
-                  ? copy.practiceLabel
-                  : copy.rankedLabel}
-              </p>
-              {run.status === 'verified' && run.result && (
-                <p className="result-score">
-                  {copy.resultSummary(
-                    run.result.effectiveEchoCost,
-                    run.result.collisions,
-                    run.result.completionTimeMs
+            )}
+            {run.status === 'verified' && <p>{copy.victoryLine(run.runId)}</p>}
+            {timedOut && saved ? (
+              <>
+                <p>{copy.timeoutLine(run.runId)}</p>
+                <p>
+                  {copy.timeoutSummary(
+                    gameplayRules(run.challenge.maze).challengeDurationMs,
+                    saved.pulses,
+                    saved.count - saved.pulses
                   )}
                 </p>
-              )}
-              {run.status === 'verified' && (
-                <p>{copy.victoryLine(run.runId)}</p>
-              )}
-              {timedOut && saved ? (
-                <>
-                  <p>{copy.timeoutLine(run.runId)}</p>
-                  <p>
-                    {copy.timeoutSummary(
-                      gameplayRules(run.challenge.maze).challengeDurationMs,
-                      saved.pulses,
-                      saved.count - saved.pulses
-                    )}
-                  </p>
-                </>
-              ) : (
-                run.status === 'expired' && <p>{copy.expiredRun}</p>
-              )}
-              {run.status === 'rejected' && <p>{copy.rejectedRun}</p>}
-            </section>
-          )}
+              </>
+            ) : (
+              run.status === 'expired' && <p>{copy.expiredRun}</p>
+            )}
+            {run.status === 'rejected' && (
+              <p role="alert">{run.reason ?? copy.rejectedRun}</p>
+            )}
+          </section>
           {available && (
             <>
               <p>{copy.searchDate(daily?.utcDate ?? day)}</p>
@@ -284,7 +290,7 @@ export function DailyGame() {
             </>
           )}
           <div className="result-actions">
-            {run?.status === 'verified' && run.result && (
+            {run.status === 'verified' && run.result && (
               <CopyResult key={run.runId} result={run.result} mode={run.mode} />
             )}
             <button
@@ -299,20 +305,12 @@ export function DailyGame() {
               select={preferences.selectCharacter}
             />
           </div>
-          {run && (
-            <CommunityResults
-              signal={signal}
-              takeReveal={takeMapReveal}
-              reducedMotion={preferences.reducedMotion}
-            />
-          )}
+          <CommunityResults
+            signal={signal}
+            takeReveal={takeMapReveal}
+            reducedMotion={preferences.reducedMotion}
+          />
         </>
-      )}
-      {!run && (
-        <CommunitySignal
-          open={(roundId) => setReunionOpen({ active: true, roundId })}
-          onDay={setDay}
-        />
       )}
     </main>
   );

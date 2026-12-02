@@ -60,6 +60,9 @@ it('keeps distinct concurrent contributors after retry and preserves map gates a
     () => new Date(f.now())
   );
   const json = async (path: string) => (await app.request(path)).json();
+  const initialPreview = (await json('/community/preview')) as Record<string, unknown>;
+  expect(initialPreview.todayCompletions).toBe(0);
+  expect('todayAvgCompletionMs' in initialPreview).toBe(false);
   expect((await app.request('/community/map')).status).toBe(403);
   expect((await app.request('/community/chamber')).status).toBe(403);
   const users = ['a', 'b', 'c'];
@@ -70,8 +73,11 @@ it('keeps distinct concurrent contributors after retry and preserves map gates a
   const submit = (u: string, i: number) =>
     f.service.submit(u, runs[i]!.runId, winning);
   const results = await Promise.allSettled(users.map(submit));
-  expect(results.some((r) => r.status === 'rejected')).toBe(true);
-  for (const [i, u] of users.entries()) await submit(u, i);
+  expect(results.every((r) => r.status === 'fulfilled')).toBe(true);
+  for (const [i, u] of users.entries()) {
+    const dup = await submit(u, i);
+    expect(dup.verificationState).toBe('already_recorded');
+  }
   expect((await json('/community/map')).cells['C:0:0']).toBe(3);
   const preview = await json('/community/preview');
   expect(preview).toEqual({
@@ -88,6 +94,8 @@ it('keeps distinct concurrent contributors after retry and preserves map gates a
     reunionRound: 0,
     completedReunions: 0,
     ownPoints: 1,
+    todayCompletions: 3,
+    todayAvgCompletionMs: 8000,
   });
   user = 'outsider';
   const dnf = await f.service.start(user, 'ranked', 'd');

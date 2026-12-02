@@ -18,8 +18,10 @@ import type {
   PublicRun,
   RunMode,
   SyncRequest,
+  VerificationReasonCode,
 } from '../../shared/runs/types';
 import { gameplayRules, gameConfig } from '../../shared/config/gameConfig';
+import type { Direction } from '../../shared/types/maze';
 import type { RunStore, StoredRun, UserRuns } from './runStore';
 
 export type RunStartStage = 'challenge.resolve' | 'run.persist';
@@ -27,7 +29,8 @@ export type RunStartStage = 'challenge.resolve' | 'run.persist';
 export class RunError extends Error {
   constructor(
     message: string,
-    readonly status: 400 | 401 | 404 | 409 | 413 | 422 = 400
+    readonly status: 400 | 401 | 404 | 409 | 413 | 422 = 400,
+    readonly code?: VerificationReasonCode
   ) {
     super(message);
   }
@@ -69,11 +72,29 @@ function timedOutResult(run: StoredRun, value: unknown): PublicRun {
 function digest(value: unknown): string {
   return createHash('sha256').update(JSON.stringify(value)).digest('hex');
 }
+function sameActions(saved: unknown, incoming: unknown): boolean {
+  try {
+    const a = expand(saved);
+    const b = expand(incoming);
+    return (
+      a.length === b.length &&
+      a.every(
+        (item, index) =>
+          item.type === b[index]!.type &&
+          (item.type === 'sonar' ||
+            item.direction === (b[index] as { direction: Direction }).direction)
+      )
+    );
+  } catch {
+    return false;
+  }
+}
 function publicRun(run: StoredRun): PublicRun {
   const {
     runId,
     mode,
     status,
+    verificationState,
     startedAtMs,
     expiresAtMs,
     sequence,
@@ -81,6 +102,7 @@ function publicRun(run: StoredRun): PublicRun {
     challenge,
     result,
     reason,
+    reasonCode,
   } = run;
   return {
     ...{
@@ -96,18 +118,27 @@ function publicRun(run: StoredRun): PublicRun {
     ...(run.firstActionAtMs === undefined
       ? {}
       : { firstActionAtMs: run.firstActionAtMs }),
+    ...(verificationState ? { verificationState } : {}),
     ...(result ? { result } : {}),
     ...(reason ? { reason } : {}),
+    ...(reasonCode ? { reasonCode } : {}),
   };
 }
 function finish(
   state: UserRuns,
   run: StoredRun,
   status: StoredRun['status'],
-  reason?: string
+  reason?: string,
+  reasonCode?: VerificationReasonCode
 ) {
   run.status = status;
   run.reason = reason;
+  if (status === 'verified') run.verificationState = 'verified';
+  else if (status === 'rejected' || status === 'expired')
+    run.verificationState = 'rejected';
+  else delete run.verificationState;
+  if (reasonCode) run.reasonCode = reasonCode;
+  else delete run.reasonCode;
   if (run.mode === 'ranked')
     state.ranked[run.challenge.challenge.id] = {
       runId: run.runId,
@@ -117,12 +148,12 @@ function finish(
 }
 function expire(state: UserRuns, now: number) {
   if (state.current?.status === 'active' && now >= state.current.expiresAtMs)
-    finish(state, state.current, 'expired', 'Run expired.');
+    finish(state, state.current, 'expired', 'Run expired.', 'RUN_EXPIRED');
 }
 function owned(state: UserRuns, userId: string, id: string): StoredRun {
   const r = state.current;
   if (!r || r.runId !== id || r.userId !== userId)
-    throw new RunError('Run not found.', 404);
+    throw new RunError('Run not found.', 404, 'RUN_NOT_FOUND');
   return r;
 }
 export class RunService {
@@ -256,28 +287,62 @@ export class RunService {
       expire(state, now);
       const run = owned(state, user, id);
       if (run.status === 'expired' && run.firstActionAtMs !== undefined)
-        return timedOutResult(run, value);
+        return {
+          ...timedOutResult(run, value),
+          verificationState: 'rejected',
+          reasonCode: 'RUN_EXPIRED',
+        };
       const hash = digest(value ?? null);
-      if (run.submissionDigest === hash && run.status !== 'active')
-        return publicRun(run);
-      if (run.status !== 'active') throw new RunError('Run has ended.', 409);
+      if (
+        run.status === 'verified' &&
+        (run.submissionDigest === hash || sameActions(run.actions, value))
+      ) {
+        return {
+          ...publicRun(run),
+          verificationState: 'already_recorded',
+          reasonCode: 'ALREADY_RECORDED',
+        };
+      }
+      if (
+        run.status === 'rejected' &&
+        (run.submissionDigest === hash || sameActions(run.actions, value))
+      ) {
+        return {
+          ...publicRun(run),
+          verificationState: 'rejected',
+          reasonCode: run.reasonCode ?? 'REPLAY_MISMATCH',
+        };
+      }
+      if (run.status !== 'active')
+        throw new RunError('Run has ended.', 409, 'RUN_CONFLICT');
       if (
         (run.challenge.maze.rulesVersion ?? 1) >= 3 &&
         run.firstActionAtMs === undefined
       )
-        throw new RunError('First action has not been recorded.', 409);
+        throw new RunError(
+          'First action has not been recorded.',
+          409,
+          'RUN_CONFLICT'
+        );
       const origin = run.firstActionAtMs ?? run.startedAtMs;
       const maze = runMaze(run);
       try {
         const { actions } = validateActions(value);
         if (!isPrefix(expand(run.actions), expand(actions)))
-          throw new ActionError('Submission rewrites a checkpoint.');
+          throw new ActionError(
+            'Submission rewrites a checkpoint.',
+            'REPLAY_MISMATCH'
+          );
         const verified = replay(maze, actions);
-        if (!verified.completed) throw new ActionError('Exit not reached.');
+        if (!verified.completed)
+          throw new ActionError('Exit not reached.', 'NOT_COMPLETED');
         if (run.mode === 'ranked' && !verified.sonarPulses)
-          throw new ActionError('Ranked completion requires an echo.');
+          throw new ActionError(
+            'Ranked completion requires an echo.',
+            'NO_SONAR'
+          );
         if (verified.minimumTimeMs > now - origin)
-          throw new ActionError('Completion was too fast.');
+          throw new ActionError('Completion was too fast.', 'TOO_FAST');
         run.actions = actions;
         run.result = {
           userId: user,
@@ -291,13 +356,30 @@ export class RunService {
           imprintedWallIds: verified.imprintedWallIds,
           walkedCellIds: verified.walkedCellIds,
         };
-        finish(state, run, 'verified');
+        finish(state, run, 'verified', undefined, 'OK');
+        run.submissionDigest = hash;
+        return {
+          ...publicRun(run),
+          verificationState: 'verified',
+          reasonCode: 'OK',
+        };
       } catch (error) {
         if (!(error instanceof ActionError)) throw error;
-        finish(state, run, 'rejected', error.message);
+        console.error('Run submission rejected', {
+          operation: 'submit',
+          userId: user,
+          runId: id,
+          reasonCode: error.code,
+          message: error.message,
+        });
+        finish(state, run, 'rejected', error.message, error.code);
+        run.submissionDigest = hash;
+        return {
+          ...publicRun(run),
+          verificationState: 'rejected',
+          reasonCode: error.code,
+        };
       }
-      run.submissionDigest = hash;
-      return publicRun(run);
     });
   }
   async timeout(user: string, id: string, value: unknown): Promise<PublicRun> {

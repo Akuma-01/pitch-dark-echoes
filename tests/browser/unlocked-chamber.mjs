@@ -30,7 +30,7 @@ export async function checkUnlockedChamber(server, page, url, capture) {
     await page.getByText('The Reunion is open.').waitFor();
     await capture('chamber-unlocked-entry');
     await page.getByRole('button', { name: 'Enter the maze' }).click();
-    const ranked = page.getByRole('button', { name: 'Start ranked attempt' });
+    const ranked = page.getByRole('button', { name: 'Find them' });
     const enter = page.getByRole('button', { name: 'Enter The Reunion' });
     await ranked.waitFor();
     await enter.waitFor();
@@ -42,7 +42,7 @@ export async function checkUnlockedChamber(server, page, url, capture) {
     await startExplore.waitFor();
     await startExplore.click();
     await page.getByText('Community exploration · 5 min').waitFor();
-    await page.getByRole('button', { name: 'Send echo', exact: true }).click();
+    await page.locator('.combined-ring').click();
     await page.waitForTimeout(750);
     await capture('chamber-playing');
     await page.getByRole('button', { name: 'Back to daily' }).click();

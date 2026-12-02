@@ -3,9 +3,17 @@ import { copy } from '../../shared/copy';
 
 export function CommunityDialog({
   label,
+  buttonClassName,
+  icon,
+  hint,
+  onOpenChange,
   children,
 }: {
   label: string;
+  buttonClassName?: string | undefined;
+  icon?: ReactNode | undefined;
+  hint?: string | undefined;
+  onOpenChange?: ((open: boolean) => void) | undefined;
   children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -13,19 +21,29 @@ export function CommunityDialog({
   return (
     <>
       <button
+        type="button"
+        className={buttonClassName}
+        title={hint}
         aria-haspopup="dialog"
-        onClick={() => dialog.current?.showModal()}
+        onClick={() => {
+          onOpenChange?.(true);
+          dialog.current?.showModal();
+        }}
       >
-        {label}
+        {icon}
+        <span>{label}</span>
       </button>
       <dialog
         ref={dialog}
         className="community-dialog"
         aria-labelledby={heading}
+        onClose={() => onOpenChange?.(false)}
       >
         <header>
           <h2 id={heading}>{label}</h2>
-          <button onClick={() => dialog.current?.close()}>{copy.close}</button>
+          <button type="button" onClick={() => dialog.current?.close()}>
+            {copy.close}
+          </button>
         </header>
         {children}
       </dialog>

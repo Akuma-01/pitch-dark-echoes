@@ -62,7 +62,7 @@ export async function checkCheckpointRecovery(page, url, capture) {
     initial.runId
   );
   await page.reload();
-  await page.getByRole('button', { name: 'Send echo', exact: true }).waitFor();
+  await page.locator('.combined-ring').waitFor();
   assert.equal(await page.locator('.feedback .sr-only').innerText(), position);
   await page.getByText('Echoes 2', { exact: true }).waitFor();
   assert.deepEqual(await active(), checkpoint);

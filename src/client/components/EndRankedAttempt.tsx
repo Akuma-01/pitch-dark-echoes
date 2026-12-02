@@ -2,7 +2,13 @@ import { useRef, useState } from 'react';
 import { copy } from '../../shared/copy';
 import type { RunSession } from '../game/RunSession';
 
-export function EndRankedAttempt({ session }: { session: RunSession }) {
+export function EndRankedAttempt({
+  session,
+  onOpenChange,
+}: {
+  session: RunSession;
+  onOpenChange?: (open: boolean) => void;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const keep = useRef<HTMLButtonElement>(null);
   const [ending, setEnding] = useState(false);
@@ -16,9 +22,11 @@ export function EndRankedAttempt({ session }: { session: RunSession }) {
   return (
     <>
       <button
+        type="button"
         aria-haspopup="dialog"
         onClick={() => {
           setFailed(false);
+          onOpenChange?.(true);
           dialog.current?.showModal();
           keep.current?.focus();
         }}
@@ -30,6 +38,7 @@ export function EndRankedAttempt({ session }: { session: RunSession }) {
         className="end-dialog"
         aria-labelledby="end-heading"
         aria-describedby="end-detail"
+        onClose={() => onOpenChange?.(false)}
         onCancel={(event) => {
           if (ending) event.preventDefault();
         }}

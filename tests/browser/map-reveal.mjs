@@ -52,7 +52,7 @@ try {
           .waitFor();
         await page.getByRole('button', { name: 'Enter the maze' }).click();
         await page
-          .getByText('The Search · ' + preview.today + ' UTC', {
+          .getByText('Daily challenge · ' + preview.today + ' UTC', {
             exact: true,
           })
           .waitFor();
@@ -61,10 +61,8 @@ try {
           0
         );
       } else await page.goto(url + 'game.html');
-      await page.getByRole('button', { name: 'Start ranked attempt' }).click();
-      await page
-        .getByRole('button', { name: 'Send echo', exact: true })
-        .waitFor();
+      await page.getByRole('button', { name: 'Find them' }).click();
+      await page.locator('.combined-ring').waitFor();
       if (scenario === 'player reduce') {
         await page
           .getByRole('button', { name: 'Settings', exact: true })
@@ -81,9 +79,7 @@ try {
       const { run } = await (
         await page.request.get(url + 'api/runs/active')
       ).json();
-      await page
-        .getByRole('button', { name: 'Send echo', exact: true })
-        .click();
+      await page.locator('.combined-ring').click();
       await page.locator('main.game').focus();
       await page.waitForTimeout(800);
       for (const key of keysToExit(run.challenge.maze)) {

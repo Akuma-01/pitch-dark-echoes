@@ -43,13 +43,13 @@ export async function checkRunCountdown(server, page, url, capture) {
   });
   try {
     await page.goto(url + 'game.html');
-    await page.getByRole('button', { name: 'Start ranked attempt' }).click();
+    await page.getByRole('button', { name: 'Find them' }).click();
     const timer = page.getByRole('timer');
     await timer.waitFor();
     assert.equal(await timer.innerText(), '05:00');
     f.advance(360000);
     const ack = page.waitForResponse('**/api/runs/sync');
-    await page.getByRole('button', { name: 'Send echo', exact: true }).click();
+    await page.locator('.combined-ring').click();
     assert.equal((await ack).status(), 200);
     const first = (await f.service.active('timer-review')).run;
     f.advance(245000);

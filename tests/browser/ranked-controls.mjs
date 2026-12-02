@@ -4,7 +4,7 @@ import { checkPracticeReplay } from './difficulty.mjs';
 
 export async function checkRankedControls(page) {
   await page.goto('/game.html');
-  await page.getByRole('button', { name: 'Start ranked attempt' }).click();
+  await page.getByRole('button', { name: 'Find them' }).click();
   const end = page.getByRole('button', { name: 'End attempt', exact: true });
   const dialog = page.getByRole('dialog');
   let abandonRequests = 0;
@@ -36,17 +36,17 @@ export async function checkRankedControls(page) {
       );
     });
     const board = await page.locator('canvas.board').boundingBox();
-    const pad = await page.locator('.dpad').boundingBox();
-    assert.ok(board && pad);
+    const ringBox = await page.locator('.combined-ring').boundingBox();
+    assert.ok(board && ringBox);
     assert.equal(board.width, board.height);
-    assert.ok(pad.y + pad.height <= viewport.height);
+    assert.ok(ringBox.y + ringBox.height <= viewport.height);
     assert.ok(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth
       )
     );
     const essentials = page.locator(
-      '.game-header, .legend, .game-counters, .board, .feedback, .echo-button, .sonar-controls > button, .dpad button'
+      '.game-header, .legend, .game-counters, .board, .feedback, .combined-ring, .dock-mute-button, .community-echo-btn'
     );
     assert.ok(
       await essentials.evaluateAll((elements) =>
@@ -64,11 +64,7 @@ export async function checkRankedControls(page) {
       ),
       JSON.stringify(viewport)
     );
-    if (viewport.width === 320) assert.ok(board.width >= 250);
-    const north = await page
-      .getByRole('button', { name: 'Move north' })
-      .boundingBox();
-    assert.ok(north.width >= 48 && north.height >= 48);
+    assert.ok(ringBox.width >= 130 && ringBox.height >= 130);
   }
   await page.setViewportSize({ width: 320, height: 568 });
   for (const cancel of ['Escape', 'Keep playing']) {
@@ -96,55 +92,82 @@ export async function checkRankedControls(page) {
         0
       );
     }, run.runId);
-  const north = page.getByRole('button', { name: 'Move north' });
-  const bounds = await north.boundingBox();
-  const point = {
+  const ring = page.locator('.combined-ring');
+  const bounds = await ring.boundingBox();
+  const center = {
     x: bounds.x + bounds.width / 2,
     y: bounds.y + bounds.height / 2,
   };
-  const echo = page.getByRole('button', { name: 'Send echo', exact: true });
-  const echoBeforeMovement = await echo.boundingBox();
+  const northPoint = {
+    x: center.x,
+    y: bounds.y + 10,
+  };
   const touch = await page.context().newCDPSession(page);
   try {
-    for (const end of ['touchCancel', 'slide-off']) {
+    // Quick tap triggers echo.
+    await touch.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ ...center, id: 1 }],
+    });
+    await touch.send('Input.dispatchTouchEvent', {
+      type: 'touchEnd',
+      touchPoints: [{ ...center, id: 1 }],
+    });
+    await page.getByText('Echoes 1', { exact: true }).waitFor();
+    for (const end of ['touchCancel', 'touchEnd']) {
       const before = await attempts();
       await touch.send('Input.dispatchTouchEvent', {
         type: 'touchStart',
-        touchPoints: [point],
+        touchPoints: [{ ...center, id: 1 }],
+      });
+      await touch.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{ ...northPoint, id: 1 }],
       });
       await page.waitForFunction(
         ({ id, before }) => {
           const state = JSON.parse(
             localStorage.getItem('pitch-dark:run:' + id)
           );
-          return (state?.actions[0]?.steps ?? 0) >= before + 2;
+          const count = (state?.actions ?? []).reduce(
+            (n, a) => n + a.steps,
+            0
+          );
+          return count >= before + 2;
         },
         { id: run.runId, before }
       );
-      if (end === 'slide-off')
-        await touch.send('Input.dispatchTouchEvent', {
-          type: 'touchMove',
-          touchPoints: [{ x: 1, y: 1 }],
-        });
-      else
-        await touch.send('Input.dispatchTouchEvent', {
-          type: 'touchCancel',
-          touchPoints: [],
-        });
+      const heldUi = await ring.evaluate((el) => {
+        const thumb = el.querySelector('.combined-thumb');
+        const br = el.getBoundingClientRect();
+        const tr = thumb.getBoundingClientRect();
+        return {
+          phase: el.getAttribute('data-phase'),
+          dragging: el.classList.contains('dragging'),
+          northActive: Boolean(
+            el.querySelector('.combined-chevron.north.active')
+          ),
+          thumbDy: tr.top + tr.height / 2 - (br.top + br.height / 2),
+        };
+      });
+      assert.equal(heldUi.phase, 'dragging');
+      assert.equal(heldUi.dragging, true);
+      assert.equal(heldUi.northActive, true);
+      assert.ok(heldUi.thumbDy < -14, 'combined thumb stays displaced while held');
+      await touch.send('Input.dispatchTouchEvent', {
+        type: end,
+        touchPoints: [{ ...northPoint, id: 1 }],
+      });
+      const releasedUi = await ring.evaluate((el) => ({
+        phase: el.getAttribute('data-phase'),
+        dragging: el.classList.contains('dragging'),
+      }));
+      assert.equal(releasedUi.phase, 'idle');
+      assert.equal(releasedUi.dragging, false);
       const stopped = await attempts();
       await page.waitForTimeout(350);
-      if (end === 'slide-off')
-        await touch.send('Input.dispatchTouchEvent', {
-          type: 'touchEnd',
-          touchPoints: [],
-        });
       assert.equal(await attempts(), stopped, end);
-      assert.deepEqual(
-        await echo.boundingBox(),
-        echoBeforeMovement,
-        'status changes must keep the echo control under the thumb'
-      );
-      assert.deepEqual(await north.boundingBox(), bounds);
+      assert.deepEqual(await ring.boundingBox(), bounds);
     }
   } finally {
     await touch.detach();

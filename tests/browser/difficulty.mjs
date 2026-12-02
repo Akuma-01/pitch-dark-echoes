@@ -17,7 +17,7 @@ export async function checkPracticeReplay(page, ranked) {
       await page.locator('.game-header h1 + p').innerText(),
       new RegExp(difficulty, 'i')
     );
-  await page.getByRole('button', { name: 'Send echo', exact: true }).click();
+  await page.locator('.combined-ring').click();
   await page.waitForFunction(async () => {
     const { run } = await (await fetch('/api/runs/active')).json();
     return run.firstActionAtMs !== undefined;
@@ -34,7 +34,9 @@ export async function checkPracticeReplay(page, ranked) {
     await page.setViewportSize({ width: w, height: h });
     await page.waitForFunction(() => {
       const board = document.querySelector('.board').getBoundingClientRect();
-      const pad = document.querySelector('.dpad').getBoundingClientRect();
+      const pad = document
+        .querySelector('.combined-ring')
+        .getBoundingClientRect();
       return (
         board.width > 0 &&
         board.height === board.width &&

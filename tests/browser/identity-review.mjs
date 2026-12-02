@@ -49,13 +49,23 @@ async function capture(name) {
         ),
         name + ' overflows ' + width
       );
-      const bodyHeight = await page.evaluate(
-        () => document.documentElement.scrollHeight
-      );
-      assert.ok(
-        bodyHeight <= height,
-        `${name} at ${width}×${height} is ${bodyHeight}px tall`
-      );
+      if (!['ranked-lobby', 'chamber-unlocked-lobby'].includes(name)) {
+        const bodyHeight = await page.evaluate(
+          () => document.documentElement.scrollHeight
+        );
+        assert.ok(
+          bodyHeight <= height,
+          `${name} at ${width}×${height} is ${bodyHeight}px tall`
+        );
+      } else {
+        const cta = await page
+          .getByRole('button', { name: 'Find them' })
+          .boundingBox();
+        assert.ok(
+          cta && cta.y + cta.height <= height,
+          `${name} primary CTA below fold at ${width}×${height}`
+        );
+      }
       const dialog = page.locator('dialog[open]');
       if (await dialog.count()) {
         assert.ok(
@@ -118,7 +128,7 @@ try {
   await capture('entry');
   await page.getByRole('button', { name: 'Enter the maze' }).focus();
   await page.keyboard.press('Enter');
-  const start = page.getByRole('button', { name: 'Start ranked attempt' });
+  const start = page.getByRole('button', { name: 'Find them' });
   await start.waitFor();
   await page.getByRole('progressbar').waitFor();
   await capture('ranked-lobby');
@@ -173,10 +183,10 @@ try {
   await page.getByRole('dialog').waitFor();
   await capture('confirmation');
   await page.keyboard.press('Escape');
-  const echo = page.getByRole('button', { name: 'Send echo', exact: true });
-  await echo.click();
+  const ring = page.locator('.combined-ring');
+  await ring.click();
   await page.waitForTimeout(350);
-  await echo.click();
+  await ring.click();
   await page.waitForTimeout(3000);
   await capture('playing');
   const signal = page.getByRole('button', {

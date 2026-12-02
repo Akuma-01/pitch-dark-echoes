@@ -153,8 +153,31 @@ export function DailyGame() {
       setStarting(false);
     }
   }
-  const signal = (
-    <CommunityDialog label={copy.communityEcho}>
+  const communityWaveIcon = (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M12 19c3.87 0 7-3.13 7-7s-3.13-7-7-7-7 3.13-7 7"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+      />
+      <path
+        d="M12 15.5a3.5 3.5 0 0 0 3.5-3.5A3.5 3.5 0 0 0 12 8.5a3.5 3.5 0 0 0-3.5 3.5"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+      />
+      <circle cx="12" cy="12" r="1.5" fill="currentColor" />
+    </svg>
+  );
+  const renderSignal = (onOpenChange?: (open: boolean) => void) => (
+    <CommunityDialog
+      label={copy.communityEcho}
+      buttonClassName="community-echo-btn"
+      icon={communityWaveIcon}
+      hint={copy.communityEchoCaption}
+      onOpenChange={onOpenChange}
+    >
       <CommunitySignal
         inDialog
         open={(roundId) => setReunionOpen({ active: true, roundId })}
@@ -162,6 +185,7 @@ export function DailyGame() {
       />
     </CommunityDialog>
   );
+  const signal = renderSignal();
   if (reunionOpen.active)
     return (
       <ReunionGame
@@ -178,7 +202,7 @@ export function DailyGame() {
         maze={decodeMaze(run.challenge.maze)}
         label={run.mode === 'ranked' ? copy.rankedLabel : copy.practiceLabel}
         session={session}
-        extraControl={signal}
+        renderExtraControl={renderSignal}
         runError={error}
         retryVerification={() => {
           if (session.verification?.state === 'submitting') return;

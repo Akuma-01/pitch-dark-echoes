@@ -16,9 +16,9 @@ import { copy } from '../../shared/copy';
 import { toCompactMaze } from '../../shared/maze/compactMaze';
 import { createMirrorMaze } from '../../shared/maze/mirrorMaze';
 import { CommunityDialog } from '../components/CommunityDialog';
+import { CombinedControl } from '../components/CombinedControl';
 import { EndRankedAttempt } from '../components/EndRankedAttempt';
 import { FamilyFigure, Figure, Reunion } from '../components/Characters';
-import { VirtualJoystick } from '../components/VirtualJoystick';
 import { GameCanvas } from '../game/GameCanvas';
 import { GameController } from '../game/GameController';
 import { SonarComputer } from '../game/SonarComputer';
@@ -34,6 +34,7 @@ const noopSubscribe = () => () => {};
 export function GameScreen({
   maze,
   extraControl,
+  renderExtraControl,
   preferences,
   label,
   wonNote,
@@ -43,6 +44,9 @@ export function GameScreen({
   reunion,
 }: {
   extraControl?: ReactNode;
+  renderExtraControl?:
+    | ((onOpenChange: (open: boolean) => void) => ReactNode)
+    | undefined;
   maze?: CompactMaze;
   preferences: ReturnType<typeof usePreferences>;
   label?: string;
@@ -223,20 +227,31 @@ export function GameScreen({
     if (snapshot.phase === 'won')
       resultHeading.current?.focus({ preventScroll: true });
   }, [snapshot.phase]);
-  function sendEcho() {
-    if (controller.sendEcho()) {
-      const segments = controller.getSnapshot().pulses.at(-1)!.result
-        .reflectedSegments;
-      const first = segments.reduce(
-        (step, segment) =>
-          segment.turn ? Math.min(step, segment.distanceUnits) : step,
-        Infinity
-      );
-      void audio.current?.ping(
-        Number.isFinite(first) ? first * gameConfig.sonarStepMs : undefined
-      );
-    }
-  }
+  const [modalOpen, setModalOpen] = useState(false);
+  const handleDialogOpenChange = useCallback(
+    (open: boolean) => {
+      if (open) controller.clearMovement();
+      setModalOpen(open);
+    },
+    [controller]
+  );
+  const resolvedExtraControl = renderExtraControl
+    ? renderExtraControl(handleDialogOpenChange)
+    : extraControl;
+  const sendEcho = useCallback((): boolean => {
+    if (!controller.sendEcho()) return false;
+    const segments = controller.getSnapshot().pulses.at(-1)!.result
+      .reflectedSegments;
+    const first = segments.reduce(
+      (step, segment) =>
+        segment.turn ? Math.min(step, segment.distanceUnits) : step,
+      Infinity
+    );
+    void audio.current?.ping(
+      Number.isFinite(first) ? first * gameConfig.sonarStepMs : undefined
+    );
+    return true;
+  }, [controller]);
   function restart() {
     if (activeSession) {
       void activeSession.abandon();
@@ -246,18 +261,9 @@ export function GameScreen({
     controller.reset();
     screen.current?.focus({ preventScroll: true });
   }
-  const holdJoystick = useCallback(
-    (source: string | number, direction: Parameters<GameController['move']>[0]) =>
-      controller.holdMovement(source, direction),
-    [controller]
-  );
-  const releaseJoystick = useCallback(
-    (source: string | number) => controller.releaseMovement(source),
-    [controller]
-  );
-  const stepJoystick = useCallback(
-    (direction: Parameters<GameController['move']>[0]) =>
-      controller.move(direction),
+  const handleVector = useCallback(
+    (source: string | number, vector: { x: number; y: number } | null) =>
+      controller.setVectorMovement(source, vector),
     [controller]
   );
   let feedback: string = copy[snapshot.feedback];
@@ -353,7 +359,10 @@ export function GameScreen({
           </p>
         </div>
         <div className="game-tools">
-          <CommunityDialog label={copy.settings}>
+          <CommunityDialog
+            label={copy.settings}
+            onOpenChange={handleDialogOpenChange}
+          >
             <div className="preferences">
               <button
                 aria-pressed={preferences.muted}
@@ -386,7 +395,10 @@ export function GameScreen({
             </div>
           </CommunityDialog>
           {session?.run.mode === 'ranked' && snapshot.phase === 'playing' && (
-            <EndRankedAttempt session={session} />
+            <EndRankedAttempt
+              session={session}
+              onOpenChange={handleDialogOpenChange}
+            />
           )}
           {reunion && (
             <>
@@ -557,40 +569,72 @@ export function GameScreen({
                 </button>
               </>
             )}
-            {extraControl}
+            {!session && resolvedExtraControl}
           </section>
         ) : (
-          <div className="control-row">
-            <VirtualJoystick
-              reducedMotion={preferences.reducedMotion}
-              onHold={holdJoystick}
-              onRelease={releaseJoystick}
-              onMove={stepJoystick}
-            />
-            <div className="sonar-controls">
+          <div className="control-dock">
+            <div className="dock-left">
               <button
-                className="primary echo-button"
-                onPointerDown={(event) => {
-                  if (event.pointerType === 'mouse' && event.button !== 0)
-                    return;
-                  sendEcho();
-                }}
-                onClick={(event) => {
-                  if (event.detail === 0) sendEcho();
+                type="button"
+                className="dock-mute-button"
+                aria-pressed={preferences.muted}
+                aria-label={preferences.muted ? copy.unmute : copy.mute}
+                title={preferences.muted ? copy.unmute : copy.mute}
+                onClick={() => {
+                  audio.current?.setMuted(!preferences.muted);
+                  preferences.toggleMuted();
                 }}
               >
                 <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <circle cx="12" cy="12" r="3" fill="currentColor" />
                   <path
-                    d="M12 3a9 9 0 0 1 9 9M12 21a9 9 0 0 1-9-9"
+                    d="M4 9.5h4l5-4v13l-5-4H4z"
                     stroke="currentColor"
-                    strokeWidth="2"
+                    strokeWidth="1.75"
+                    strokeLinejoin="round"
                   />
+                  {preferences.muted ? (
+                    <path
+                      d="m16.5 9.5 4 5m0-5-4 5"
+                      stroke="currentColor"
+                      strokeWidth="1.75"
+                      strokeLinecap="round"
+                    />
+                  ) : (
+                    <>
+                      <path
+                        d="M16.5 9a4.2 4.2 0 0 1 0 6"
+                        stroke="currentColor"
+                        strokeWidth="1.75"
+                        strokeLinecap="round"
+                      />
+                      <path
+                        d="M19.2 6.8a7.4 7.4 0 0 1 0 10.4"
+                        stroke="currentColor"
+                        strokeWidth="1.75"
+                        strokeLinecap="round"
+                      />
+                    </>
+                  )}
                 </svg>
-                <span>{copy.sendEcho}</span>
               </button>
-              {extraControl}
             </div>
+            <CombinedControl
+              onVectorChange={handleVector}
+              onEcho={sendEcho}
+              slowed={snapshot.expanding}
+              disabled={modalOpen}
+              reducedMotion={preferences.reducedMotion}
+            />
+            {resolvedExtraControl ? (
+              <div className="community-echo-slot">
+                {resolvedExtraControl}
+                <span className="community-echo-caption">
+                  {copy.communityEchoCaption}
+                </span>
+              </div>
+            ) : (
+              <div className="community-echo-slot empty" aria-hidden="true" />
+            )}
           </div>
         )}
       </div>

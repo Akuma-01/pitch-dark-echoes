@@ -69,6 +69,9 @@ export class SonarVisuals {
       }
     );
   }
+  wallIndex(id: string): number | undefined {
+    return this.wallIndices.get(id);
+  }
   private sync(pulses: readonly Pulse[]): void {
     if (this.previous === pulses) return;
     this.previous = pulses;

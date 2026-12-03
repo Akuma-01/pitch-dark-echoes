@@ -10,7 +10,9 @@ import type {
 import { copy } from '../../shared/copy';
 import { usePreferences } from '../game/usePreferences';
 import { CommunityDialog } from '../components/CommunityDialog';
-import { CharacterPicker, Reunion } from '../components/Characters';
+import { CharacterPicker } from '../components/Characters';
+import { PartnerFoundCard } from '../components/PartnerFoundCard';
+import { StatusStrip } from '../components/StatusStrip';
 import { CopyResult } from './CopyResult';
 import { GameScreen } from './GameScreen';
 import { ReunionGame } from './ReunionGame';
@@ -233,28 +235,32 @@ export function DailyGame() {
       />
     );
   }
+  const verifiedDifficulty = run.result?.difficulty
+    ? ` · ${copy.difficultyLabels[run.result.difficulty]}`
+    : '';
+  const modeLabel =
+    run.mode === 'practice' ? copy.practiceLabel : copy.rankedLabel;
+  const playAgainButton = (
+    <button
+      type="button"
+      className={
+        available || timedOut || run.status === 'rejected' ? 'primary' : undefined
+      }
+      disabled={starting || (available && !daily)}
+      onClick={() => void start(available ? 'ranked' : 'practice')}
+    >
+      {available ? copy.startRanked : copy.startPractice}
+    </button>
+  );
+
   return (
     <main className="screen status-screen run-result">
-      <h1>
-        {run.status === 'verified'
-          ? copy.exitReached
-          : timedOut
-            ? copy.timeUp
-            : copy.runEnded}
-        {run.status === 'verified' && (
-          <Reunion
-            characters={preferences.characters}
-            animate={
-              !preferences.reducedMotion && session?.run.runId === run.runId
-            }
-          />
-        )}
-      </h1>
       {!ready && !error && <p role="status">{copy.loading}</p>}
       {error && (
         <>
           <p role="alert">{error}</p>
           <button
+            type="button"
             onClick={() => {
               setError('');
               setAttempt((n) => n + 1);
@@ -266,43 +272,84 @@ export function DailyGame() {
       )}
       {ready && (
         <>
-          <section>
-            <p className="muted">
-              {copy.searchDate(run.challenge.challenge.utcDate)}
-            </p>
-            <p>
-              {run.mode === 'practice' ? copy.practiceLabel : copy.rankedLabel}
-            </p>
-            {run.status === 'verified' && run.result && (
-              <p className="result-score">
-                {copy.resultSummary(
-                  run.result.effectiveEchoCost,
-                  run.result.collisions,
-                  run.result.completionTimeMs
-                )}
+          {run.status === 'verified' && run.result ? (
+            <PartnerFoundCard
+              heading={copy.exitReached}
+              headingLevel="h1"
+              subtitle={`${copy.searchDate(run.challenge.challenge.utcDate)} · ${modeLabel}${verifiedDifficulty}`}
+              storyLine={copy.victoryLine(run.runId)}
+              characters={preferences.characters}
+              reducedMotion={preferences.reducedMotion}
+              celebrate={session?.run.runId === run.runId}
+              stats={[
+                {
+                  label: copy.statEchoCost,
+                  value: run.result.effectiveEchoCost,
+                },
+                { label: copy.statCollisions, value: run.result.collisions },
+                {
+                  label: copy.statTime,
+                  value: copy.duration(run.result.completionTimeMs),
+                },
+                { label: copy.statEchoes, value: run.result.sonarPulses },
+              ]}
+              verification={{
+                state: 'verified',
+                message: copy.verificationVerified,
+              }}
+              actions={
+                <>
+                  <CopyResult
+                    key={run.runId}
+                    result={run.result}
+                    mode={run.mode}
+                  />
+                  {playAgainButton}
+                  <CharacterPicker
+                    characters={preferences.characters}
+                    select={preferences.selectCharacter}
+                  />
+                </>
+              }
+            />
+          ) : (
+            <div className="partner-result-card">
+              <h1>{timedOut ? copy.timeUp : copy.runEnded}</h1>
+              <p className="result-subtitle">
+                {copy.searchDate(run.challenge.challenge.utcDate)} · {modeLabel}
               </p>
-            )}
-            {run.status === 'verified' && <p>{copy.victoryLine(run.runId)}</p>}
-            {timedOut && saved ? (
-              <>
-                <p>{copy.timeoutLine(run.runId)}</p>
-                <p>
-                  {copy.timeoutSummary(
-                    gameplayRules(run.challenge.maze).challengeDurationMs,
-                    saved.pulses,
-                    saved.count - saved.pulses
-                  )}
-                </p>
-              </>
-            ) : (
-              run.status === 'expired' && <p>{copy.expiredRun}</p>
-            )}
-            {run.status === 'rejected' && (
-              <p role="alert">{run.reason ?? copy.rejectedRun}</p>
-            )}
-          </section>
+              <StatusStrip
+                tone={run.status === 'rejected' ? 'danger' : 'warning'}
+                title={
+                  run.status === 'rejected'
+                    ? copy.verificationRejected
+                    : timedOut
+                      ? copy.timeoutLine(run.runId)
+                      : copy.runEnded
+                }
+                detail={
+                  run.status === 'rejected'
+                    ? (run.reason ?? copy.rejectedRun)
+                    : timedOut && saved
+                      ? copy.timeoutSummary(
+                          gameplayRules(run.challenge.maze).challengeDurationMs,
+                          saved.pulses,
+                          saved.count - saved.pulses
+                        )
+                      : copy.expiredRun
+                }
+              />
+              <div className="result-actions">
+                {playAgainButton}
+                <CharacterPicker
+                  characters={preferences.characters}
+                  select={preferences.selectCharacter}
+                />
+              </div>
+            </div>
+          )}
           {available && (
-            <>
+            <section className="ranked-next-note">
               <p>{copy.searchDate(daily?.utcDate ?? day)}</p>
               {daily?.difficulty && (
                 <p>
@@ -310,25 +357,9 @@ export function DailyGame() {
                   {copy.difficultyDescriptions[daily.difficulty]}
                 </p>
               )}
-              <p>{copy.rankedRules}</p>
-            </>
+              <p className="muted small">{copy.rankedRules}</p>
+            </section>
           )}
-          <div className="result-actions">
-            {run.status === 'verified' && run.result && (
-              <CopyResult key={run.runId} result={run.result} mode={run.mode} />
-            )}
-            <button
-              className={available || timedOut ? 'primary' : undefined}
-              disabled={starting || (available && !daily)}
-              onClick={() => void start(available ? 'ranked' : 'practice')}
-            >
-              {available ? copy.startRanked : copy.startPractice}
-            </button>
-            <CharacterPicker
-              characters={preferences.characters}
-              select={preferences.selectCharacter}
-            />
-          </div>
           <CommunityResults
             signal={signal}
             takeReveal={takeMapReveal}

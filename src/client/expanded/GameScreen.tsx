@@ -18,7 +18,8 @@ import { createMirrorMaze } from '../../shared/maze/mirrorMaze';
 import { CommunityDialog } from '../components/CommunityDialog';
 import { CombinedControl } from '../components/CombinedControl';
 import { EndRankedAttempt } from '../components/EndRankedAttempt';
-import { FamilyFigure, Figure, Reunion } from '../components/Characters';
+import { FamilyFigure, Figure } from '../components/Characters';
+import { PartnerFoundCard } from '../components/PartnerFoundCard';
 import { GameCanvas } from '../game/GameCanvas';
 import { GameController } from '../game/GameController';
 import { SonarComputer } from '../game/SonarComputer';
@@ -468,23 +469,25 @@ export function GameScreen({
         />
       </div>
       <div className="game-panel">
-        <div className="feedback">
-          <p
-            role="status"
-            aria-atomic="true"
-            data-feedback={
-              reunion?.discoveryBanner ? 'discovery' : snapshot.feedback
-            }
-          >
-            <span key={`${snapshot.attempts}:${snapshot.pulseCount}`}>
-              {feedback}
-              <span className="sr-only">
-                {' '}
-                {copy.position(snapshot.position.x, snapshot.position.y)}
+        {snapshot.phase !== 'won' && (
+          <div className="feedback">
+            <p
+              role="status"
+              aria-atomic="true"
+              data-feedback={
+                reunion?.discoveryBanner ? 'discovery' : snapshot.feedback
+              }
+            >
+              <span key={`${snapshot.attempts}:${snapshot.pulseCount}`}>
+                {feedback}
+                <span className="sr-only">
+                  {' '}
+                  {copy.position(snapshot.position.x, snapshot.position.y)}
+                </span>
               </span>
-            </span>
-          </p>
-        </div>
+            </p>
+          </div>
+        )}
         {activeSession &&
           runError &&
           snapshot.phase !== 'won' &&
@@ -519,32 +522,39 @@ export function GameScreen({
         )}
         {snapshot.phase === 'won' ? (
           <section className="result">
-            <h2 ref={resultHeading} tabIndex={-1}>
-              {session ? copy.exitReached : copy.won}
-              {!session && (
-                <Reunion
-                  characters={preferences.characters}
-                  animate={!preferences.reducedMotion}
-                />
-              )}
-            </h2>
-            {session ? (
-              verification?.state === 'pending' ||
-              (verification?.state === 'submitting' && verification.retried) ? (
-                <>
-                  <p role="status">
-                    {verification.state === 'submitting'
-                      ? copy.verifying
-                      : copy.verificationPending}
-                  </p>
-                  {verification.state === 'pending' &&
-                    verification.message &&
-                    verification.message !== copy.verificationPending && (
-                      <p role="alert" className="muted small">
-                        {verification.message}
-                      </p>
-                    )}
+            <PartnerFoundCard
+              heading={session ? copy.exitReached : copy.won}
+              headingLevel="h2"
+              headingRef={resultHeading}
+              subtitle={`${label ?? copy.prototype}${
+                controller.maze.difficulty
+                  ? ` · ${copy.difficultyLabels[controller.maze.difficulty]}`
+                  : ''
+              }`}
+              storyLine={!session ? (wonNote ?? copy.wonNote) : undefined}
+              characters={preferences.characters}
+              reducedMotion={preferences.reducedMotion}
+              celebrate={!session || verification?.state === 'verified'}
+              stats={[
+                { label: copy.statEchoes, value: snapshot.pulseCount },
+                {
+                  label: copy.statCollisions,
+                  value: Math.max(0, snapshot.attempts - snapshot.steps),
+                },
+                { label: copy.statMoves, value: snapshot.steps },
+              ]}
+              verification={
+                session
+                  ? (verification ?? { state: 'submitting' })
+                  : undefined
+              }
+              statusAction={
+                session &&
+                (verification?.state === 'pending' ||
+                  (verification?.state === 'submitting' &&
+                    verification.retried)) ? (
                   <button
+                    type="button"
                     className="primary"
                     disabled={verification.state === 'submitting'}
                     onClick={retryVerification}
@@ -553,23 +563,23 @@ export function GameScreen({
                       ? copy.verifying
                       : copy.retrySubmit}
                   </button>
-                </>
-              ) : verification?.state === 'rejected' ? (
-                <p role="alert">
-                  {verification.message ?? copy.verificationRejected}
-                </p>
-              ) : (
-                <p role="status">{copy.verifying}</p>
-              )
-            ) : (
-              <>
-                <p>{wonNote ?? copy.wonNote}</p>
-                <button className="primary" onClick={restart}>
-                  {copy.restart}
-                </button>
-              </>
-            )}
-            {!session && resolvedExtraControl}
+                ) : undefined
+              }
+              actions={
+                !session ? (
+                  <>
+                    <button
+                      type="button"
+                      className="primary"
+                      onClick={restart}
+                    >
+                      {copy.restart}
+                    </button>
+                    {resolvedExtraControl}
+                  </>
+                ) : undefined
+              }
+            />
           </section>
         ) : (
           <div className="control-dock">

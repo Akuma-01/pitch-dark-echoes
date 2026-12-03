@@ -65,10 +65,12 @@ function SignalGauge({
 export function CommunitySignal({
   open,
   onDay,
+  onPreview,
   inDialog = false,
 }: {
   inDialog?: boolean;
   onDay?: (date: string) => void;
+  onPreview?: (data: CommunityPreview) => void;
   open?: (roundId?: string) => void;
 }) {
   const {
@@ -80,6 +82,9 @@ export function CommunitySignal({
   useEffect(() => {
     if (today) onDay?.(today);
   }, [onDay, today]);
+  useEffect(() => {
+    if (data) onPreview?.(data);
+  }, [onPreview, data]);
   if (!data)
     return (
       <p role="status">

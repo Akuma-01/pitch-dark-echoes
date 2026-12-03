@@ -49,6 +49,11 @@ export const gameConfig = {
     maxGenerationAttempts: 32,
   },
   moveCooldownMs: 150,
+  joystick: {
+    deadZoneRatio: 0.18,
+    hysteresisRadians: 0.18,
+    maxVisualDtMs: 50,
+  },
   sonarRangeCells: 6,
   dailyRulesVersion: 3,
   imprintDetections: { 1: 2, 2: 3, 3: 3, 4: 3, 5: 3 },

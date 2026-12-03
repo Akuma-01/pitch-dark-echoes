@@ -1,5 +1,38 @@
 # Implementation status
 
+## Virtual joystick UI persistence fix (2026-11-29)
+
+Fixed a bug where `VirtualJoystick` (`src/client/components/VirtualJoystick.tsx`) reset its visual thumb position, active ticks, and pointer tracking after the first movement step:
+
+- **Root cause:** `GameScreen` passed an inline `onRelease` prop that changed identity on every state re-render, causing `VirtualJoystick`'s `useEffect([release])` cleanup to invoke `release()` on step 1, snapping `.joystick-thumb` back to `(0, 0)`, clearing `pointerIdRef`, and stopping continuous holds.
+- **Fix:** Stored `onHold`, `onRelease`, `onMove`, and `reducedMotion` in refs inside `VirtualJoystick` so `release` has a stable `[]` identity and cleanup only runs on unmount; added window-level fallback pointer listeners for uncaptured drags, `-webkit-tap-highlight-color: transparent` in `src/client/styles/global.css`, `useCallback`-stabilized handlers in `src/client/expanded/GameScreen.tsx`, and held-thumb UI assertions in `tests/browser/ranked-controls.mjs`.
+
+## Dedicated game start screen — The Search (2026-11-29)
+
+Built a dedicated, responsive pre-run start screen (`src/client/expanded/SearchStartScreen.tsx`) and animated Canvas corridor vignette (`src/client/components/StartScene.tsx`) for The Search in `src/client/expanded/DailyGame.tsx`, preserving all existing rules (server-seeded UTC daily challenge with no manual difficulty override, 5-minute countdown starting on first move/echo rather than on mount, no duplicate runs on reload, and full active-run/completed/practice flows).
+
+- **Authoritative daily metrics:** Extended `CommunityPreview` (`src/shared/community/types.ts`) and `GET /api/community/preview` (`src/server/community/routes.ts`) with `todayCompletions` and `todayAvgCompletionMs` derived from Redis daily completion stats; `CommunitySignal` (`src/client/community/Community.tsx`) passes the single fetched preview up via `onPreview` with no extra network requests.
+- **Visual layout & copy:** Compact daily difficulty pill, `PITCH DARK: ECHOES` / `The Search` branding, animated Player-and-Partner Snoo separation canvas (`StartScene`, paused on `document.hidden` and static under `reducedMotion`), UTC challenge indicator, primary `"Find them"` CTA + `CharacterPicker`, two compact stat cards (verified reunions & average clear time when `todayCompletions > 0`, honest `05:00` / `3 echoes` fallback otherwise), and a secondary **The Reunion** section below (`src/shared/copy.ts`, `src/client/styles/global.css`).
+- **Verification:** `npm run test:types`, `npm run lint`, `npm run build`, `npm run test:unit` (all unit & integration tests including `tests/integration/community.test.ts` fresh-day/populated-day preview assertions), plus headless Chromium CDP inspection across `320x568`, `375x667`, and `1280x800`.
+
+## Character redesign — Reddit Snoo-inspired mascots (2026-11-29)
+
+Replaced all stick figures with lightweight vector Snoo-inspired mascots in `src/client/game/characters.ts`, `src/client/components/Characters.tsx`, and `src/client/game/GameCanvas.ts`. Both the player and waiting partner use white rounded heads and bodies with orange-tipped antennas, friendly facial features, and distinct illumination (`phosphor` cyan for the player, `amber` for the partner). All three optional appearances (`neutral`, `masculine`, `feminine`) remain selectable via subtle collar/bowtie/ribbon and antenna variations.
+
+All five Reunion family members (`mother`, `father`, `sibling`, `grandparent`, `pet`) share the same Snoo design language with `community` green accents and recognizable variations (scarf, rectangular glasses, cap, round glasses + cane, and Snoo-pet with ears, wagging tail, and antenna). Walking continues to advance distance-driven alternating legs, opposing arm swings, gentle body bobbing, directional gaze/lean, and antenna sway, with restrained idle breathing/blinking, partner-reunion glow/convergence, discovery ring pulse, and reduced-motion support—using zero `shadowBlur` calls.
+
+**Verification.** `npm run test:types`, `npm run lint`, `npm run build`, and `npm run test:unit` passed (32/32 test files, 191/191 tests). Verified in headless Chromium (`Google Chrome for Testing 153.0.8010.12`) across `checkCharacters` (idle, walking, reduced motion), `320×568` mobile viewport fit (`scrollW: 320, scrollH: 568, allFit: true, board: 286`), and captured real maze screenshots of The Search, Character Picker, and The Reunion.
+
+## Virtual joystick, continuous locomotion, and procedural walking (2026-11-29)
+
+Replaced the four-button mobile D-pad with a fixed circular virtual joystick on the left and a circular **Send echo** control on the right, supporting independent multi-touch pointer capture, pointer cancellation/blur/visibility cleanup, and an accessible screen-reader directional fallback. Joystick math (`src/client/game/joystick.ts`) clamps the 2D thumb inside the outer circle, applies an 18% central dead zone and diagonal hysteresis (~10.3° around 45°), and snaps locomotion strictly to the four cardinal axes without diagonal movement or corner clipping.
+
+`GameController` now maintains continuous floating-point `visualPosition` and `walkDistance` updated every animation frame using clamped delta-time (`maxVisualDtMs: 50`), advancing sequentially along corridor waypoints without restarting per-cell easing or changing React state on animation frames, while keeping authoritative grid transitions, collision detection, and server replay identical. `GameCanvas` and `CharacterPainter` drive alternating arm/leg walking cycles from `walkDistance` (naturally slowing during sonar expansion, stopping against walls, settling smoothly to idle on release, and snapping immediately under reduced motion).
+
+**Files changed.** `src/shared/config/gameConfig.ts`, `src/shared/copy.ts`, `src/client/game/joystick.ts`, `src/client/components/VirtualJoystick.tsx` (removed `MovementPad.tsx`), `src/client/game/GameController.ts`, `src/client/game/characters.ts`, `src/client/game/GameCanvas.ts`, `src/client/expanded/GameScreen.tsx`, `src/client/styles/global.css`, `tests/unit/joystickLocomotion.test.ts`, `tests/browser/difficulty.mjs`, `tests/browser/ranked-controls.mjs`, and this status file.
+
+**Verification.** `npm run test:types`, `npm run lint`, `npm run build`, and `npm run test:unit` passed (32/32 test files, 191/191 tests). Eliminated `ctx.shadowBlur` passes (`10,800 -> 0` on 19×19 Reunion), added O(1) wall imprint lookup and offscreen permanent-imprint canvas caching (`drawImage` on settled frames), and reused mutable locomotion state in `GameController` (zero per-frame reference churn). Visual browser checks (`tests/browser/*`) remain pending external Playwright/Chromium and physical Reddit mobile WebView testing.
+
 ## Phases D–G — Community points progression and The Reunion (2026-11-29)
 
 Verified ranked daily completions now award configurable difficulty-weighted points (`easy: 1`, `medium: 2`, `hard: 3`, legacy v1: `1`) toward **The Reunion** (`reunionTarget: 100` in `src/shared/config/gameConfig.ts`). Existing `community:1:index` records migrate once proportionally from the 20-finish `echoTarget` (for example, 19 finishes convert to 95/100; 20 or more unlock `reunion:1` immediately while banking surplus finishes as points). At most one Reunion round is active per installation; surplus points bank across unlocks and roll over into the next round only when the active round completes. Historical `total` finish counts and `/api/community/chamber` remain intact for backward compatibility.

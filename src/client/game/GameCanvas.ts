@@ -4,11 +4,15 @@ import { offsets } from '../../shared/maze/mazeIds';
 import { gameConfig, gameplayRules } from '../../shared/config/gameConfig';
 import type { ReunionDiscovery } from '../../shared/reunion/types';
 
-import type { GameSnapshot } from './GameController';
+import type { GameSnapshot, VisualLocomotionState } from './GameController';
 import { isExpanding } from './sonarVisibility';
 
 import { SonarVisuals } from './SonarVisuals';
-import { drawCorridorWalls, wallFadeColors } from './corridorWalls';
+import {
+  drawCorridorWalls,
+  drawPermanentWalls,
+  wallFadeColors,
+} from './corridorWalls';
 
 import {
   CharacterPainter,
@@ -43,10 +47,20 @@ export class GameCanvas {
   private readonly mirrorLight: Float32Array;
   private previousImprints: GameSnapshot['imprints'] | undefined;
   private readonly imprintTimes: Float64Array;
+  private readonly permanentIndices: Int32Array;
+  private permanentCount = 0;
+  private nextImprintAtMs = Infinity;
+  private imprintCacheCount = -1;
+  private readonly imprintCanvas: HTMLCanvasElement | null;
+  private readonly imprintContext: CanvasRenderingContext2D | null;
   private ringOpacity = 0;
   private ringWidth = 0;
   private discoveredMembers: readonly ReunionDiscovery[] = [];
+  private readonly discoveryTimes: Record<string, number> = {};
   private readonly hideExitPartner: boolean;
+  private walkBlend = 0;
+  private lastDrawAt = NaN;
+  private lastSampleAt = 0;
   constructor(
     private readonly canvas: HTMLCanvasElement,
     private readonly maze: Maze,
@@ -55,6 +69,9 @@ export class GameCanvas {
   ) {
     this.hideExitPartner = options.hideExitPartner ?? false;
     this.context = canvas.getContext('2d');
+    this.imprintCanvas =
+      typeof document !== 'undefined' ? document.createElement('canvas') : null;
+    this.imprintContext = this.imprintCanvas?.getContext('2d') ?? null;
     this.rules = gameplayRules(maze);
     this.visuals = new SonarVisuals(
       maze.width,
@@ -66,10 +83,17 @@ export class GameCanvas {
     this.imprintTimes = new Float64Array(this.visuals.walls.length).fill(
       Infinity
     );
+    this.permanentIndices = new Int32Array(this.visuals.walls.length);
     this.resize();
   }
   setDiscoveredMembers(members: readonly ReunionDiscovery[]): void {
     this.discoveredMembers = members;
+    for (let i = 0; i < members.length; i++) {
+      const m = members[i]!;
+      if (this.discoveryTimes[m.memberId] === undefined) {
+        this.discoveryTimes[m.memberId] = this.lastSampleAt;
+      }
+    }
   }
   resize(): void {
     this.size = this.canvas.getBoundingClientRect().width;
@@ -77,6 +101,12 @@ export class GameCanvas {
     const pixels = Math.round(this.size * this.ratio);
     if (this.canvas.width !== pixels) this.canvas.width = pixels;
     if (this.canvas.height !== pixels) this.canvas.height = pixels;
+    if (this.imprintCanvas) {
+      if (this.imprintCanvas.width !== pixels) this.imprintCanvas.width = pixels;
+      if (this.imprintCanvas.height !== pixels)
+        this.imprintCanvas.height = pixels;
+      this.imprintCacheCount = -1;
+    }
     const tokens = getComputedStyle(this.canvas);
     const color = (name: string) => tokens.getPropertyValue(`--${name}`).trim();
     this.panel = color('panel');
@@ -93,11 +123,21 @@ export class GameCanvas {
   dispose(): void {
     this.visuals.clear();
   }
-  draw(snapshot: GameSnapshot, now: number, reducedMotion: boolean): boolean {
+  draw(
+    snapshot: GameSnapshot,
+    now: number,
+    reducedMotion: boolean,
+    visualState?: VisualLocomotionState
+  ): boolean {
     const context = this.context;
     const size = this.size;
     const maze = this.maze;
     if (!context || !size) return false;
+    const frameDt = Number.isFinite(this.lastDrawAt)
+      ? Math.min(Math.max(0, now - this.lastDrawAt), gameConfig.joystick.maxVisualDtMs)
+      : 16;
+    this.lastDrawAt = now;
+    this.lastSampleAt = now;
     context.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
     this.visuals.update(snapshot.pulses, now, reducedMotion);
     const margin = size * 0.045;
@@ -107,25 +147,70 @@ export class GameCanvas {
     if (this.previousImprints !== snapshot.imprints) {
       this.previousImprints = snapshot.imprints;
       this.imprintTimes.fill(Infinity);
-      for (const imprint of snapshot.imprints) {
-        const index = this.visuals.walls.findIndex(
-          (wall) => wall.id === imprint.wallId
-        );
-        if (index >= 0) this.imprintTimes[index] = imprint.arrivedAtMs;
+      for (let i = 0; i < snapshot.imprints.length; i++) {
+        const imprint = snapshot.imprints[i]!;
+        const index = this.visuals.wallIndex(imprint.wallId);
+        if (index !== undefined) this.imprintTimes[index] = imprint.arrivedAtMs;
       }
+      this.nextImprintAtMs = -Infinity;
+      this.imprintCacheCount = -1;
+    }
+    if (now >= this.nextImprintAtMs) {
+      let count = 0;
+      let next = Infinity;
+      for (let i = 0; i < this.imprintTimes.length; i++) {
+        const t = this.imprintTimes[i]!;
+        if (t <= now) this.permanentIndices[count++] = i;
+        else if (t < next) next = t;
+      }
+      this.permanentCount = count;
+      this.nextImprintAtMs = next;
     }
     context.globalAlpha = 1;
-    drawCorridorWalls(
-      context,
-      this.visuals,
-      this.imprintTimes,
-      now,
-      margin,
-      cell,
-      this.panel,
-      this.temporaryWallColors,
-      this.permanentWallColors
-    );
+    if (
+      this.visuals.visibleCount === 0 &&
+      this.imprintCanvas &&
+      this.imprintContext
+    ) {
+      if (this.imprintCacheCount !== this.permanentCount) {
+        this.imprintContext.setTransform(1, 0, 0, 1, 0, 0);
+        this.imprintContext.clearRect(
+          0,
+          0,
+          this.imprintCanvas.width,
+          this.imprintCanvas.height
+        );
+        this.imprintContext.setTransform(this.ratio, 0, 0, this.ratio, 0, 0);
+        drawPermanentWalls(
+          this.imprintContext,
+          this.visuals,
+          this.permanentIndices,
+          this.permanentCount,
+          margin,
+          cell,
+          this.panel,
+          this.permanentWallColors[0]!
+        );
+        this.imprintCacheCount = this.permanentCount;
+      }
+      if (this.permanentCount > 0) {
+        context.drawImage(this.imprintCanvas, 0, 0, size, size);
+      }
+    } else if (this.visuals.visibleCount > 0 || this.permanentCount > 0) {
+      drawCorridorWalls(
+        context,
+        this.visuals,
+        this.imprintTimes,
+        now,
+        margin,
+        cell,
+        this.panel,
+        this.temporaryWallColors,
+        this.permanentWallColors,
+        this.permanentIndices,
+        this.permanentCount
+      );
+    }
     context.strokeStyle = this.phosphor;
     context.lineCap = 'round';
     if (!reducedMotion) {
@@ -246,16 +331,64 @@ export class GameCanvas {
     const exitX = margin + (maze.exit.x + 0.5) * cell;
     const exitY = margin + (maze.exit.y + 0.5) * cell;
     const { step, position } = snapshot;
-    const from = step?.from ?? position;
-    const progress = stepProgress(step, now, reducedMotion);
-    const x = margin + (from.x + (position.x - from.x) * progress + 0.5) * cell;
-    const y = margin + (from.y + (position.y - from.y) * progress + 0.5) * cell;
-    const together = !this.hideExitPartner && snapshot.phase === 'won' ? progress : 0;
-    const spacing = together * cell * 0.18;
-    const scale = cell * (0.046 - together * 0.007);
+    const syntheticStep =
+      !visualState ||
+      (!visualState.moving &&
+        step !== null &&
+        visualState.position.x === step.from.x &&
+        visualState.position.y === step.from.y &&
+        now > step.startedAtMs);
+    let drawX: number;
+    let drawY: number;
+    let stride: number;
+    let lean: number;
+    let togetherProgress: number;
+    let stillAnimating: boolean;
+
+    if (reducedMotion) {
+      this.walkBlend = 0;
+      drawX = position.x;
+      drawY = position.y;
+      stride = 0;
+      lean = 0;
+      togetherProgress = 1;
+      stillAnimating = false;
+    } else if (syntheticStep) {
+      const progress = stepProgress(step, now, false);
+      const from = step?.from ?? position;
+      drawX = from.x + (position.x - from.x) * progress;
+      drawY = from.y + (position.y - from.y) * progress;
+      const walking = progress < 1 ? Math.sin(Math.PI * progress) : 0;
+      stride = snapshot.steps % 2 === 0 ? walking : -walking;
+      lean = walking * (position.x - from.x);
+      togetherProgress = progress;
+      stillAnimating = progress < 1;
+    } else {
+      drawX = visualState.position.x;
+      drawY = visualState.position.y;
+      if (visualState.moving) {
+        this.walkBlend = Math.min(1, this.walkBlend + frameDt / 65);
+      } else {
+        this.walkBlend = Math.max(0, this.walkBlend - frameDt / 90);
+      }
+      const phase = visualState.walkDistance * Math.PI * 2;
+      stride = Math.sin(phase) * this.walkBlend;
+      lean = visualState.facingX * this.walkBlend;
+      togetherProgress = visualState.moving ? 0.5 : 1;
+      stillAnimating = visualState.moving || this.walkBlend > 0;
+    }
+
+    const x = margin + (drawX + 0.5) * cell;
+    const y = margin + (drawY + 0.5) * cell;
+    const together =
+      !this.hideExitPartner && snapshot.phase === 'won' ? togetherProgress : 0;
+    const spacing = together * cell * 0.16;
+    const scale = cell * (0.048 - together * 0.008);
     const breath = reducedMotion ? 0 : Math.sin((now * Math.PI) / 1500);
-    const walking = progress < 1 ? Math.sin(Math.PI * progress) : 0;
-    const stride = snapshot.steps % 2 === 0 ? walking : -walking;
+    const playerBlink =
+      !reducedMotion && !stillAnimating && now % 3800 < 130;
+    const partnerBlink = !reducedMotion && (now + 1700) % 4100 < 130;
+    let overlapsDiscovered = false;
     if (!this.hideExitPartner) {
       this.figures.draw(
         context,
@@ -267,32 +400,38 @@ export class GameCanvas {
         true,
         0,
         -breath,
-        0
+        0,
+        partnerBlink,
+        together
       );
     } else {
-      for (const member of this.discoveredMembers) {
+      for (let i = 0; i < this.discoveredMembers.length; i++) {
+        const member = this.discoveredMembers[i]!;
         const mx = margin + (member.position.x + 0.5) * cell;
         const my = margin + (member.position.y + 0.5) * cell;
         const overlaps =
           member.position.x === position.x && member.position.y === position.y;
+        if (overlaps) overlapsDiscovered = true;
+        const startedAt = this.discoveryTimes[member.memberId];
+        const discProgress =
+          !reducedMotion && startedAt !== undefined && now - startedAt < 900
+            ? Math.max(0, (now - startedAt) / 900)
+            : undefined;
+        if (discProgress !== undefined) stillAnimating = true;
         this.figures.drawFamilyMember(
           context,
           mx + (overlaps ? cell * 0.16 : 0),
           my,
-          scale * 0.92,
+          scale * 0.94,
           this.community,
           member.memberId,
-          -breath
+          -breath,
+          partnerBlink,
+          discProgress
         );
       }
     }
-    const playerShift =
-      this.hideExitPartner &&
-      this.discoveredMembers.some(
-        (m) => m.position.x === position.x && m.position.y === position.y
-      )
-        ? cell * 0.16
-        : spacing;
+    const playerShift = overlapsDiscovered ? cell * 0.16 : spacing;
     this.figures.draw(
       context,
       x - playerShift,
@@ -303,8 +442,10 @@ export class GameCanvas {
       false,
       stride,
       breath,
-      walking * (position.x - from.x)
+      lean,
+      playerBlink,
+      together
     );
-    return progress < 1;
+    return stillAnimating;
   }
 }

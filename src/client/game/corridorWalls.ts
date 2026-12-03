@@ -26,6 +26,38 @@ function appendEdge(
   );
 }
 
+export function drawPermanentWalls(
+  ctx: CanvasRenderingContext2D,
+  visuals: SonarVisuals,
+  permanentIndices: Int32Array,
+  permanentCount: number,
+  margin: number,
+  cell: number,
+  panel: string,
+  rememberedBase: string
+) {
+  if (permanentCount === 0) return;
+  const width = Math.min(5, cell / 4, Math.max(3, cell * 0.14));
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = rememberedBase;
+  ctx.lineWidth = width;
+  ctx.beginPath();
+  for (let i = 0; i < permanentCount; i++) {
+    appendEdge(ctx, visuals.walls[permanentIndices[i]!]!, margin, cell);
+  }
+  ctx.stroke();
+
+  ctx.strokeStyle = panel;
+  ctx.lineWidth = width * 0.44;
+  ctx.beginPath();
+  for (let i = 0; i < permanentCount; i++) {
+    appendEdge(ctx, visuals.walls[permanentIndices[i]!]!, margin, cell);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
 export function drawCorridorWalls(
   ctx: CanvasRenderingContext2D,
   visuals: SonarVisuals,
@@ -35,7 +67,9 @@ export function drawCorridorWalls(
   cell: number,
   panel: string,
   temporary: readonly string[],
-  remembered: readonly string[]
+  remembered: readonly string[],
+  permanentIndices?: Int32Array,
+  permanentCount?: number
 ) {
   const width = Math.min(5, cell / 4, Math.max(3, cell * 0.14));
   ctx.save();
@@ -43,9 +77,15 @@ export function drawCorridorWalls(
   ctx.strokeStyle = remembered[0]!;
   ctx.lineWidth = width;
   ctx.beginPath();
-  for (let i = 0; i < visuals.walls.length; i++) {
-    if (imprintTimes[i]! <= now)
-      appendEdge(ctx, visuals.walls[i]!, margin, cell);
+  if (permanentIndices && permanentCount !== undefined) {
+    for (let i = 0; i < permanentCount; i++) {
+      appendEdge(ctx, visuals.walls[permanentIndices[i]!]!, margin, cell);
+    }
+  } else {
+    for (let i = 0; i < visuals.walls.length; i++) {
+      if (imprintTimes[i]! <= now)
+        appendEdge(ctx, visuals.walls[i]!, margin, cell);
+    }
   }
   ctx.stroke();
   ctx.globalCompositeOperation = 'lighten';
@@ -68,9 +108,21 @@ export function drawCorridorWalls(
   ctx.strokeStyle = panel;
   ctx.lineWidth = width * 0.44;
   ctx.beginPath();
-  for (let i = 0; i < visuals.walls.length; i++) {
-    if (imprintTimes[i]! <= now || visuals.strengths[i]!)
-      appendEdge(ctx, visuals.walls[i]!, margin, cell);
+  if (permanentIndices && permanentCount !== undefined) {
+    for (let i = 0; i < permanentCount; i++) {
+      appendEdge(ctx, visuals.walls[permanentIndices[i]!]!, margin, cell);
+    }
+    for (let i = 0; i < visuals.visibleCount; i++) {
+      const index = visuals.drawOrder[i]!;
+      if (imprintTimes[index]! > now) {
+        appendEdge(ctx, visuals.walls[index]!, margin, cell);
+      }
+    }
+  } else {
+    for (let i = 0; i < visuals.walls.length; i++) {
+      if (imprintTimes[i]! <= now || visuals.strengths[i]!)
+        appendEdge(ctx, visuals.walls[i]!, margin, cell);
+    }
   }
   ctx.stroke();
   ctx.restore();

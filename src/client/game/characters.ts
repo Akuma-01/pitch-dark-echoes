@@ -10,87 +10,207 @@ export const defaultCharacters: Characters = {
   partner: 'neutral',
 };
 
-// All figures share the same height, light and reach. A collar, jacket or
-// curved tunic gives each silhouette a different outline even when stationary.
-export const torso = {
-  neutral: 'M0 -3 L0 2 M-1.6 -2.8 L1 -1.5',
-  masculine: 'M-1.9 -2.7 Q0 -3.6 1.9 -2.7 L1 1.8 H-1 Z',
-  feminine:
-    'M-1.2 -2.9 Q0 -3.4 1.2 -2.9 Q0.7 -0.5 1.7 2 Q0 2.5 -1.7 2 Q-0.7 -0.5 -1.2 -2.9',
-} satisfies Record<Appearance, string>;
-export const limbs = {
-  leftArm: 'M-1 -2.6 L-2.8 -0.6 L-3.5 1',
-  rightArm: 'M1 -2.6 L2.7 -1 L3.5 0.7',
-  wave: 'M1 -2.6 L3.2 -3.6 L4.2 -6.1',
-  leftLeg: 'M0 1.8 L-1.5 4.2 L-2.3 7',
-  rightLeg: 'M0 1.8 L1.3 4.3 L2.2 7',
+export type MascotType = 'humanoid' | 'pet';
+export type AntennaStyle = 'classic' | 'upright' | 'angled' | 'double';
+export type AccessoryStyle =
+  | 'collar'
+  | 'bowtie'
+  | 'ribbon'
+  | 'scarf'
+  | 'glasses'
+  | 'cap'
+  | 'roundGlasses';
+export type FacialExpression = 'happy' | 'cheerful' | 'gentle';
+
+export type MascotConfig = Readonly<{
+  type: MascotType;
+  bodyColor: string;
+  outlineColor: string;
+  antennaTipColor: string;
+  antennaStyle: AntennaStyle;
+  accessory: AccessoryStyle;
+  expression: FacialExpression;
+  sizeFactor: number;
+  hasCane?: boolean;
+}>;
+
+export type MascotDrawOptions = Readonly<{
+  config: MascotConfig;
+  accentColor: string;
+  waiting: boolean;
+  stride: number;
+  breath: number;
+  lean: number;
+  blinking?: boolean;
+  reunionGlow?: number;
+  discoveryProgress?: number;
+}>;
+
+export const snooPalette = {
+  body: '#FFFFFF',
+  ink: '#0B1418',
+  antennaTip: '#FF6B3D',
+  partnerTip: '#FF8A3D',
+} as const;
+
+const antennaPaths: Record<AntennaStyle, string> = {
+  classic: 'M0 -5.0 Q0.3 -7.2 2.2 -7.4',
+  upright: 'M0 -5.0 L0.9 -7.5 L2.2 -7.6',
+  angled: 'M0 -5.0 Q-0.6 -7.0 -2.1 -7.3',
+  double: 'M0 -5.0 Q0.6 -7.2 2.3 -7.3',
 };
 
-export type FamilySilhouette = {
-  head?: { cx: number; cy: number; r: number };
-  paths: readonly string[];
+const antennaTips: Record<AntennaStyle, { x: number; y: number }> = {
+  classic: { x: 2.3, y: -7.4 },
+  upright: { x: 2.3, y: -7.6 },
+  angled: { x: -2.2, y: -7.3 },
+  double: { x: 2.4, y: -7.3 },
 };
 
-export const familySilhouettes: Record<FamilyMemberId, FamilySilhouette> = {
-  mother: {
-    head: { cx: 0, cy: -5.7, r: 1.8 },
-    paths: [torso.feminine, limbs.leftArm, limbs.wave, limbs.leftLeg, limbs.rightLeg],
-  },
-  father: {
-    head: { cx: 0, cy: -5.9, r: 1.9 },
-    paths: [torso.masculine, limbs.leftArm, limbs.rightArm, limbs.leftLeg, limbs.rightLeg],
-  },
-  sibling: {
-    head: { cx: 0, cy: -4.4, r: 1.55 },
-    paths: [
-      'M0 -2.4 L0 1.8',
-      'M-0.8 -2 L-2.9 -3.2',
-      'M0.8 -2 L2.8 -0.3',
-      'M0 1.8 L-1.3 4.2 L-1.9 6.6',
-      'M0 1.8 L1.3 4.2 L1.9 6.6',
-    ],
-  },
-  grandparent: {
-    head: { cx: -0.5, cy: -5.4, r: 1.75 },
-    paths: [
-      'M-0.5 -3.3 Q-1.2 -0.6 -0.2 2',
-      'M-0.6 -2.4 L-2.5 -0.4 L-2.9 1.2',
-      'M-0.4 -2.4 L1.9 -1.1 L2.7 0.2',
-      'M2.7 0.2 L3.1 7 M2.1 0.2 Q2.9 -0.5 3.6 0.2',
-      'M-0.2 2 L-1.6 4.5 L-2.1 7',
-      'M-0.2 2 L0.9 4.5 L1.3 7',
-    ],
-  },
-  pet: {
-    paths: [
-      'M-3.5 1.4 Q0 0.6 2.8 1.2 L4.4 -1.4',
-      'M3.6 -1.9 L3.1 -4.1 L4.6 -2.5 L5.8 -3.7 L5.3 -1.3 L6.2 -0.3 L4.1 0.3',
-      'M-3.5 1.4 L-5.7 -0.8',
-      'M-3.1 1.6 L-3.6 5.6',
-      'M-1.8 1.6 L-1.9 5.6',
-      'M1.4 1.5 L1.1 5.6',
-      'M2.6 1.4 L3.2 5.6',
-    ],
-  },
-};
-
-function paths<T extends string>(data: Record<T, string>): Record<T, Path2D> {
-  const result = {} as Record<T, Path2D>;
-  for (const key in data) result[key] = new Path2D(data[key]);
-  return result;
+export function playerMascotConfig(
+  appearance: Appearance,
+  role: CharacterRole
+): MascotConfig {
+  const antennaStyle: AntennaStyle =
+    appearance === 'masculine'
+      ? 'upright'
+      : appearance === 'feminine'
+        ? 'angled'
+        : 'classic';
+  const accessory: AccessoryStyle =
+    appearance === 'masculine'
+      ? 'bowtie'
+      : appearance === 'feminine'
+        ? 'ribbon'
+        : 'collar';
+  return {
+    type: 'humanoid',
+    bodyColor: snooPalette.body,
+    outlineColor: snooPalette.ink,
+    antennaTipColor:
+      role === 'partner' ? snooPalette.partnerTip : snooPalette.antennaTip,
+    antennaStyle,
+    accessory,
+    expression: role === 'partner' ? 'cheerful' : 'happy',
+    sizeFactor: 1,
+  };
 }
 
-// Compile once per renderer. The animation loop only transforms existing paths.
+export function familyMascotConfig(memberId: FamilyMemberId): MascotConfig {
+  switch (memberId) {
+    case 'mother':
+      return {
+        type: 'humanoid',
+        bodyColor: snooPalette.body,
+        outlineColor: snooPalette.ink,
+        antennaTipColor: snooPalette.antennaTip,
+        antennaStyle: 'angled',
+        accessory: 'scarf',
+        expression: 'cheerful',
+        sizeFactor: 1,
+      };
+    case 'father':
+      return {
+        type: 'humanoid',
+        bodyColor: snooPalette.body,
+        outlineColor: snooPalette.ink,
+        antennaTipColor: snooPalette.antennaTip,
+        antennaStyle: 'upright',
+        accessory: 'glasses',
+        expression: 'happy',
+        sizeFactor: 1.03,
+      };
+    case 'sibling':
+      return {
+        type: 'humanoid',
+        bodyColor: snooPalette.body,
+        outlineColor: snooPalette.ink,
+        antennaTipColor: snooPalette.antennaTip,
+        antennaStyle: 'double',
+        accessory: 'cap',
+        expression: 'cheerful',
+        sizeFactor: 0.9,
+      };
+    case 'grandparent':
+      return {
+        type: 'humanoid',
+        bodyColor: snooPalette.body,
+        outlineColor: snooPalette.ink,
+        antennaTipColor: snooPalette.partnerTip,
+        antennaStyle: 'classic',
+        accessory: 'roundGlasses',
+        expression: 'gentle',
+        sizeFactor: 0.98,
+        hasCane: true,
+      };
+    case 'pet':
+      return {
+        type: 'pet',
+        bodyColor: snooPalette.body,
+        outlineColor: snooPalette.ink,
+        antennaTipColor: snooPalette.antennaTip,
+        antennaStyle: 'classic',
+        accessory: 'collar',
+        expression: 'cheerful',
+        sizeFactor: 0.94,
+      };
+  }
+}
+
+export function mascotSvgMeta(config: MascotConfig) {
+  return {
+    antennaPath: antennaPaths[config.antennaStyle],
+    antennaTip: antennaTips[config.antennaStyle],
+  };
+}
+
+function drawCapsuleLimb(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  rx: number,
+  ry: number,
+  angle: number,
+  fill: string,
+  stroke: string
+): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.beginPath();
+  ctx.ellipse(0, ry * 0.72, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.strokeStyle = stroke;
+  ctx.stroke();
+  ctx.restore();
+}
+
+// Compile once per renderer. The animation loop only draws precomputed paths and ellipses.
 export class CharacterPainter {
-  private readonly bodies = paths(torso);
-  private readonly limbs = paths(limbs);
-  private readonly family = {
-    mother: familySilhouettes.mother.paths.map((d) => new Path2D(d)),
-    father: familySilhouettes.father.paths.map((d) => new Path2D(d)),
-    sibling: familySilhouettes.sibling.paths.map((d) => new Path2D(d)),
-    grandparent: familySilhouettes.grandparent.paths.map((d) => new Path2D(d)),
-    pet: familySilhouettes.pet.paths.map((d) => new Path2D(d)),
-  } satisfies Record<FamilyMemberId, Path2D[]>;
+  private readonly antennae: Record<AntennaStyle, Path2D> = {
+    classic: new Path2D(antennaPaths.classic),
+    upright: new Path2D(antennaPaths.upright),
+    angled: new Path2D(antennaPaths.angled),
+    double: new Path2D(antennaPaths.double),
+  };
+  private readonly smileHappy = new Path2D('M-1.35 -0.65 Q0 0.45 1.35 -0.65');
+  private readonly smileCheerful = new Path2D(
+    'M-1.5 -0.7 Q0 0.7 1.5 -0.7'
+  );
+  private readonly smileGentle = new Path2D('M-1.15 -0.55 Q0 0.25 1.15 -0.55');
+  private readonly capBrim = new Path2D(
+    'M-3.9 -3.8 Q0 -6.4 3.9 -3.8 L4.9 -3.4 L-3.6 -3.4 Z'
+  );
+  private readonly bowtiePath = new Path2D(
+    'M-1.5 0.9 L0 1.45 L1.5 0.9 L1.5 2.0 L0 1.45 L-1.5 2.0 Z'
+  );
+  private readonly ribbonPath = new Path2D(
+    'M-2.7 -5.5 L-1.5 -4.9 L-2.4 -4.2 Z M-0.5 -5.4 L-1.5 -4.9 L-0.7 -4.2 Z'
+  );
+  private readonly canePath = new Path2D(
+    'M3.5 2.4 L4.0 7.4 M3.0 2.4 Q3.7 1.7 4.4 2.4'
+  );
 
   drawFamilyMember(
     ctx: CanvasRenderingContext2D,
@@ -99,23 +219,20 @@ export class CharacterPainter {
     scale: number,
     color: string,
     memberId: FamilyMemberId,
-    breath: number
+    breath: number,
+    blinking = false,
+    discoveryProgress?: number
   ): void {
-    const spec = familySilhouettes[memberId];
-    ctx.save();
-    ctx.translate(x, y + breath * 0.25);
-    ctx.scale(scale, scale);
-    ctx.strokeStyle = ctx.fillStyle = ctx.shadowColor = color;
-    ctx.shadowBlur = Math.min(3.5, scale * 1.6);
-    ctx.lineWidth = 1.45;
-    ctx.lineCap = ctx.lineJoin = 'round';
-    for (const path of this.family[memberId]) ctx.stroke(path);
-    if (spec.head) {
-      ctx.beginPath();
-      ctx.arc(spec.head.cx, spec.head.cy, spec.head.r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
+    this.drawMascot(ctx, x, y, scale, {
+      config: familyMascotConfig(memberId),
+      accentColor: color,
+      waiting: memberId === 'mother',
+      stride: 0,
+      breath,
+      lean: 0,
+      blinking,
+      ...(discoveryProgress === undefined ? {} : { discoveryProgress }),
+    });
   }
 
   draw(
@@ -128,48 +245,362 @@ export class CharacterPainter {
     waiting: boolean,
     stride: number,
     breath: number,
-    lean: number
+    lean: number,
+    blinking = false,
+    reunionGlow = 0
   ): void {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(scale, scale);
-    ctx.strokeStyle = ctx.fillStyle = ctx.shadowColor = color;
-    ctx.shadowBlur = Math.min(3, scale * 1.5);
-    ctx.lineWidth = 1.45;
-    ctx.lineCap = ctx.lineJoin = 'round';
+    this.drawMascot(ctx, x, y, scale, {
+      config: playerMascotConfig(appearance, waiting ? 'partner' : 'player'),
+      accentColor: color,
+      waiting,
+      stride,
+      breath,
+      lean,
+      blinking,
+      reunionGlow,
+    });
+  }
 
-    const leg = stride * 0.44;
-    this.strokeLimb(ctx, this.limbs.leftLeg, 0, 1.8, leg);
-    this.strokeLimb(ctx, this.limbs.rightLeg, 0, 1.8, -leg);
-    ctx.translate(0, breath * 0.32 - Math.abs(stride) * 0.45);
-    ctx.rotate(lean * 0.08);
-    ctx.stroke(this.bodies[appearance]);
-    this.strokeLimb(ctx, this.limbs.leftArm, -1, -2.6, -leg);
-    this.strokeLimb(
-      ctx,
-      waiting ? this.limbs.wave : this.limbs.rightArm,
-      1,
-      -2.6,
-      waiting ? breath * 0.07 : leg
-    );
+  drawMascot(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    scale: number,
+    options: MascotDrawOptions
+  ): void {
+    const {
+      config,
+      accentColor,
+      waiting,
+      stride,
+      breath,
+      lean,
+      blinking = false,
+      reunionGlow = 0,
+      discoveryProgress,
+    } = options;
+    const s = scale * config.sizeFactor;
+    const strokeWidth = Math.max(0.75, Math.min(1.15, 0.85 / Math.max(0.4, s)));
+    const bob = breath * 0.24 - Math.abs(stride) * 0.45;
+    const hop =
+      discoveryProgress !== undefined &&
+      discoveryProgress >= 0 &&
+      discoveryProgress < 1
+        ? Math.sin(discoveryProgress * Math.PI) * 1.4
+        : 0;
+
+    ctx.save();
+    ctx.translate(x, y - hop);
+    ctx.scale(s, s);
+    ctx.lineCap = ctx.lineJoin = 'round';
+    ctx.lineWidth = strokeWidth;
+
+    // Lightweight translucent illumination aura (zero shadowBlur passes)
+    ctx.fillStyle = accentColor;
+    ctx.globalAlpha = 0.14 + reunionGlow * 0.1;
     ctx.beginPath();
-    ctx.arc(0, -5.7, 1.85, 0, Math.PI * 2);
+    ctx.arc(0, 0.2, 8.2 + reunionGlow * 1.6, 0, Math.PI * 2);
     ctx.fill();
+    ctx.globalAlpha = 0.22 + reunionGlow * 0.12;
+    ctx.beginPath();
+    ctx.arc(0, 0.2, 6.1 + reunionGlow * 0.9, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (
+      discoveryProgress !== undefined &&
+      discoveryProgress >= 0 &&
+      discoveryProgress < 1
+    ) {
+      ctx.strokeStyle = accentColor;
+      ctx.globalAlpha = (1 - discoveryProgress) * 0.8;
+      ctx.beginPath();
+      ctx.arc(0, 0, 5.5 + discoveryProgress * 6.5, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+
+    if (config.type === 'pet') {
+      this.drawPet(ctx, accentColor, config, breath, blinking, strokeWidth);
+      ctx.restore();
+      return;
+    }
+
+    const legSwing = stride * 0.62;
+    const leftLift = Math.max(0, stride) * 0.65;
+    const rightLift = Math.max(0, -stride) * 0.65;
+
+    // Legs (animated by distance traveled)
+    drawCapsuleLimb(
+      ctx,
+      -1.45,
+      4.3 - leftLift,
+      0.95,
+      1.75,
+      legSwing,
+      config.bodyColor,
+      accentColor
+    );
+    drawCapsuleLimb(
+      ctx,
+      1.45,
+      4.3 - rightLift,
+      0.95,
+      1.75,
+      -legSwing,
+      config.bodyColor,
+      accentColor
+    );
+
+    // Body + arms + head bob together gently
+    ctx.translate(0, bob);
+    ctx.rotate(lean * 0.08);
+
+    // Left arm
+    drawCapsuleLimb(
+      ctx,
+      -3.0,
+      1.7,
+      0.8,
+      1.65,
+      0.22 - legSwing * 0.85,
+      config.bodyColor,
+      accentColor
+    );
+    // Right arm (raised waving when waiting)
+    drawCapsuleLimb(
+      ctx,
+      3.0,
+      waiting ? 1.5 : 1.7,
+      0.8,
+      1.65,
+      waiting ? -2.25 + breath * 0.14 : -0.22 + legSwing * 0.85,
+      config.bodyColor,
+      accentColor
+    );
+
+    // Compact rounded Snoo torso
+    ctx.beginPath();
+    ctx.ellipse(0, 3.0, 2.75, 2.35, 0, 0, Math.PI * 2);
+    ctx.fillStyle = config.bodyColor;
+    ctx.fill();
+    ctx.strokeStyle = accentColor;
+    ctx.stroke();
+
+    // Torso accessory
+    if (config.accessory === 'collar') {
+      ctx.strokeStyle = accentColor;
+      ctx.beginPath();
+      ctx.moveTo(-1.8, 1.3);
+      ctx.quadraticCurveTo(0, 2.1, 1.8, 1.3);
+      ctx.stroke();
+    } else if (config.accessory === 'scarf') {
+      ctx.fillStyle = accentColor;
+      ctx.beginPath();
+      ctx.ellipse(0, 1.4, 2.4, 0.72, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillRect(0.6, 1.5, 1.1, 2.2);
+    } else if (config.accessory === 'bowtie') {
+      ctx.fillStyle = accentColor;
+      ctx.fill(this.bowtiePath);
+    }
+
+    if (config.hasCane) {
+      ctx.strokeStyle = accentColor;
+      ctx.stroke(this.canePath);
+    }
+
+    // Antenna (sways gently with stride and idle breath)
+    ctx.save();
+    ctx.translate(0, -5.0);
+    ctx.rotate(-lean * 0.22 + stride * 0.14 + breath * 0.06);
+    ctx.translate(0, 5.0);
+    ctx.strokeStyle = accentColor;
+    ctx.stroke(this.antennae[config.antennaStyle]);
+    const tip = antennaTips[config.antennaStyle];
+    ctx.beginPath();
+    ctx.arc(tip.x, tip.y, 1.05, 0, Math.PI * 2);
+    ctx.fillStyle = config.antennaTipColor;
+    ctx.fill();
+    ctx.strokeStyle = accentColor;
+    ctx.lineWidth = strokeWidth * 0.65;
+    ctx.stroke();
+    ctx.lineWidth = strokeWidth;
+    ctx.restore();
+
+    // Side ears
+    for (const ex of [-4.45, 4.45]) {
+      ctx.beginPath();
+      ctx.arc(ex, -2.05, 1.05, 0, Math.PI * 2);
+      ctx.fillStyle = config.bodyColor;
+      ctx.fill();
+      ctx.strokeStyle = accentColor;
+      ctx.stroke();
+    }
+
+    // Large rounded Snoo head
+    ctx.beginPath();
+    ctx.ellipse(0, -1.85, 4.45, 3.25, 0, 0, Math.PI * 2);
+    ctx.fillStyle = config.bodyColor;
+    ctx.fill();
+    ctx.strokeStyle = accentColor;
+    ctx.stroke();
+
+    // Head accessories
+    if (config.accessory === 'cap') {
+      ctx.fillStyle = accentColor;
+      ctx.fill(this.capBrim);
+    } else if (config.accessory === 'ribbon') {
+      ctx.fillStyle = accentColor;
+      ctx.fill(this.ribbonPath);
+    }
+
+    // Facial features (gaze shifts subtly in movement direction)
+    const gazeX = lean * 0.48;
+    ctx.fillStyle = config.outlineColor;
+    ctx.strokeStyle = config.outlineColor;
+    if (blinking) {
+      ctx.beginPath();
+      ctx.moveTo(-2.35 + gazeX, -2.05);
+      ctx.quadraticCurveTo(-1.7 + gazeX, -1.6, -1.05 + gazeX, -2.05);
+      ctx.moveTo(1.05 + gazeX, -2.05);
+      ctx.quadraticCurveTo(1.7 + gazeX, -1.6, 2.35 + gazeX, -2.05);
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.arc(-1.7 + gazeX, -2.05, 0.72, 0, Math.PI * 2);
+      ctx.arc(1.7 + gazeX, -2.05, 0.72, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Glasses accessories
+    if (config.accessory === 'glasses') {
+      ctx.strokeStyle = config.outlineColor;
+      ctx.lineWidth = strokeWidth * 0.75;
+      ctx.strokeRect(-2.7 + gazeX, -2.85, 2.0, 1.55);
+      ctx.strokeRect(0.7 + gazeX, -2.85, 2.0, 1.55);
+      ctx.beginPath();
+      ctx.moveTo(-0.7 + gazeX, -2.15);
+      ctx.lineTo(0.7 + gazeX, -2.15);
+      ctx.stroke();
+      ctx.lineWidth = strokeWidth;
+    } else if (config.accessory === 'roundGlasses') {
+      ctx.strokeStyle = config.outlineColor;
+      ctx.lineWidth = strokeWidth * 0.75;
+      ctx.beginPath();
+      ctx.arc(-1.7 + gazeX, -2.05, 1.05, 0, Math.PI * 2);
+      ctx.moveTo(-0.65 + gazeX, -2.05);
+      ctx.lineTo(0.65 + gazeX, -2.05);
+      ctx.moveTo(2.75 + gazeX, -2.05);
+      ctx.arc(1.7 + gazeX, -2.05, 1.05, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.lineWidth = strokeWidth;
+    }
+
+    // Small friendly smile
+    ctx.save();
+    ctx.translate(gazeX, 0);
+    ctx.strokeStyle = config.outlineColor;
+    ctx.stroke(
+      config.expression === 'cheerful'
+        ? this.smileCheerful
+        : config.expression === 'gentle'
+          ? this.smileGentle
+          : this.smileHappy
+    );
+    ctx.restore();
+
     ctx.restore();
   }
 
-  private strokeLimb(
+  private drawPet(
     ctx: CanvasRenderingContext2D,
-    path: Path2D,
-    x: number,
-    y: number,
-    angle: number
+    accentColor: string,
+    config: MascotConfig,
+    breath: number,
+    blinking: boolean,
+    strokeWidth: number
   ): void {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(angle);
-    ctx.translate(-x, -y);
-    ctx.stroke(path);
-    ctx.restore();
+    ctx.translate(0, breath * 0.2);
+    // Wagging tail
+    ctx.strokeStyle = accentColor;
+    ctx.beginPath();
+    ctx.moveTo(-3.4, 2.2);
+    ctx.quadraticCurveTo(-5.8, 0.2 + breath * 0.8, -5.1, -1.6 + breath * 0.8);
+    ctx.stroke();
+
+    // Four short rounded legs
+    for (const lx of [-2.8, -1.4, 0.9, 2.3]) {
+      drawCapsuleLimb(ctx, lx, 3.8, 0.65, 1.35, 0, config.bodyColor, accentColor);
+    }
+
+    // Rounded white body
+    ctx.beginPath();
+    ctx.ellipse(-0.3, 2.7, 3.5, 2.0, 0, 0, Math.PI * 2);
+    ctx.fillStyle = config.bodyColor;
+    ctx.fill();
+    ctx.strokeStyle = accentColor;
+    ctx.stroke();
+
+    // Collar
+    ctx.strokeStyle = accentColor;
+    ctx.beginPath();
+    ctx.moveTo(1.1, 1.2);
+    ctx.lineTo(2.6, 2.7);
+    ctx.stroke();
+
+    // Short antenna on pet head
+    ctx.strokeStyle = accentColor;
+    ctx.beginPath();
+    ctx.moveTo(2.4, -3.5);
+    ctx.quadraticCurveTo(2.8, -5.4, 4.1, -5.6);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(4.2, -5.6, 0.9, 0, Math.PI * 2);
+    ctx.fillStyle = config.antennaTipColor;
+    ctx.fill();
+
+    // Floppy ears + rounded Snoo-pet head
+    ctx.fillStyle = config.bodyColor;
+    ctx.strokeStyle = accentColor;
+    for (const [ex, rot] of [
+      [-0.3, 0.45],
+      [4.7, -0.45],
+    ] as const) {
+      ctx.save();
+      ctx.translate(ex, -1.5);
+      ctx.rotate(rot);
+      ctx.beginPath();
+      ctx.ellipse(0, 0.9, 0.9, 1.65, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.beginPath();
+    ctx.ellipse(2.2, -1.3, 3.0, 2.4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Eyes & tiny nose/smile
+    ctx.fillStyle = config.outlineColor;
+    ctx.strokeStyle = config.outlineColor;
+    if (blinking) {
+      ctx.beginPath();
+      ctx.moveTo(0.8, -1.5);
+      ctx.lineTo(1.7, -1.5);
+      ctx.moveTo(2.9, -1.5);
+      ctx.lineTo(3.8, -1.5);
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.arc(1.3, -1.5, 0.58, 0, Math.PI * 2);
+      ctx.arc(3.3, -1.5, 0.58, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.lineWidth = strokeWidth * 0.8;
+    ctx.beginPath();
+    ctx.arc(2.3, -0.5, 0.42, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = strokeWidth;
   }
 }

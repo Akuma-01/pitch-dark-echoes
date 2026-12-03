@@ -57,6 +57,15 @@ export function communityRoutes(
       : undefined;
     const user = identity();
     const ownPoints = user ? playerPoints(await userState(user)) : undefined;
+    const todayDay = await read(reader(), dayKey(today), emptyDay());
+    const todayCompletions = todayDay.players.length;
+    const todayAvgCompletionMs =
+      todayCompletions > 0
+        ? Math.round(
+            todayDay.players.reduce((sum, p) => sum + p.completionTimeMs, 0) /
+              todayCompletions
+          )
+        : undefined;
     const reunionSummary = storedRound
       ? summarizeRound(storedRound)
       : initialReunionSummary(data);
@@ -73,6 +82,8 @@ export function communityRoutes(
       unlocked: Boolean(data.activeReunionId),
       reunionRound: data.reunionRound ?? 0,
       completedReunions: data.completedReunions ?? 0,
+      todayCompletions,
+      ...(todayAvgCompletionMs === undefined ? {} : { todayAvgCompletionMs }),
       ...(data.activeReunionId ? { activeReunionId: data.activeReunionId } : {}),
       ...(data.lastCompletedReunionId
         ? { lastCompletedReunionId: data.lastCompletedReunionId }

@@ -23,6 +23,8 @@ export type CommunityPreview = {
   lastCompletedReunionId?: string;
   reunionSummary?: ReunionSummary;
   ownPoints?: number;
+  todayCompletions?: number;
+  todayAvgCompletionMs?: number;
 };
 export type CommunityMap = {
   date: string;

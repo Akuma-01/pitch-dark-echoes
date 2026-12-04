@@ -5,9 +5,11 @@ import type { RunSession } from '../game/RunSession';
 export function EndRankedAttempt({
   session,
   onOpenChange,
+  compact = false,
 }: {
   session: RunSession;
-  onOpenChange?: (open: boolean) => void;
+  onOpenChange?: ((open: boolean) => void) | undefined;
+  compact?: boolean | undefined;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const keep = useRef<HTMLButtonElement>(null);
@@ -23,6 +25,8 @@ export function EndRankedAttempt({
     <>
       <button
         type="button"
+        className={compact ? 'header-tool-btn end-tool-btn' : undefined}
+        aria-label={copy.endAttempt}
         aria-haspopup="dialog"
         onClick={() => {
           setFailed(false);
@@ -31,7 +35,20 @@ export function EndRankedAttempt({
           keep.current?.focus();
         }}
       >
-        {copy.endAttempt}
+        {compact && (
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path
+              d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        )}
+        <span className={compact ? 'tool-label-short' : undefined}>
+          {copy.endAttempt}
+        </span>
       </button>
       <dialog
         ref={dialog}

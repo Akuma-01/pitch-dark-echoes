@@ -4,7 +4,7 @@ import type { CommunityPreview } from '../../shared/community/types';
 import { copy } from '../../shared/copy';
 import { CommunitySignal } from '../community/Community';
 import { CharacterPicker } from '../components/Characters';
-import { StartScene } from '../components/StartScene';
+import { HeroScene } from '../components/HeroScene';
 import type { usePreferences } from '../game/usePreferences';
 
 export function SearchStartScreen({
@@ -39,89 +39,114 @@ export function SearchStartScreen({
 
   return (
     <main className="screen start-screen">
-      <header className="start-header">
-        {daily?.difficulty && (
-          <p className="difficulty-pill" data-difficulty={daily.difficulty}>
-            <span className="difficulty-dot" aria-hidden="true" />
-            <span>
-              {copy.difficultyLabels[daily.difficulty]} —{' '}
-              {copy.difficultyDescriptions[daily.difficulty]}
+      <div className="start-main-column">
+        <section className="hero-card">
+          <div className="hero-top-bar">
+            <span className="daily-eyebrow">
+              {copy.dailyChallengeLabel(displayDay)}
             </span>
-          </p>
-        )}
-        <p className="brand-eyebrow">{copy.gameTitle}</p>
-        <h1>{copy.searchTitle}</h1>
-        <p className="start-tagline">{copy.objective}</p>
-        <p className="muted small">{copy.searchSubtitle}</p>
-      </header>
-
-      <StartScene
-        characters={preferences.characters}
-        reducedMotion={preferences.reducedMotion}
-      />
-
-      <section className="start-daily">
-        <p className="daily-eyebrow">{copy.dailyChallengeLabel(displayDay)}</p>
-        <p className="muted small">
-          {copy.dailyWaiting} {copy.clockHint}
-        </p>
-      </section>
-
-      {!ready && !error && <p role="status">{copy.loading}</p>}
-      {error && (
-        <div className="start-error">
-          <p role="alert">{error}</p>
-          <button onClick={onRetry}>{copy.retry}</button>
-        </div>
-      )}
-
-      {ready && (
-        <>
-          <div className="start-actions">
-            <button
-              className="primary play-cta"
-              disabled={starting || !daily}
-              onClick={onStart}
-            >
-              {copy.startRanked}
-            </button>
-            <CharacterPicker
-              characters={preferences.characters}
-              select={preferences.selectCharacter}
-            />
+            {daily?.difficulty && (
+              <span
+                className="difficulty-pill"
+                data-difficulty={daily.difficulty}
+                title={copy.difficultyDescriptions[daily.difficulty]}
+              >
+                <span className="difficulty-dot" aria-hidden="true" />
+                <span>{copy.difficultyLabels[daily.difficulty]}</span>
+              </span>
+            )}
           </div>
-          <p className="muted small start-rules">{copy.rankedRules}</p>
-        </>
-      )}
 
-      <section className="start-stats">
-        <div className="stat-card">
-          <strong>
-            {hasTodayStats ? String(preview.total) : copy.statTimeLimitValue}
-          </strong>
-          <span className="muted small">
-            {hasTodayStats ? copy.statVerifiedReunions : copy.statTimeLimitLabel}
-          </span>
-        </div>
-        <div className="stat-card">
-          <strong>
-            {hasTodayStats
-              ? copy.duration(preview.todayAvgCompletionMs!)
-              : copy.statImprintValue}
-          </strong>
-          <span className="muted small">
-            {hasTodayStats ? copy.statAvgClearTime : copy.statImprintLabel}
-          </span>
-        </div>
-      </section>
+          <header className="start-header">
+            <p className="brand-eyebrow">PITCH DARK</p>
+            <h1>
+              <span>ECH</span>
+              <span className="title-sonar-o" aria-hidden="true" />
+              <span className="sr-only">O</span>
+              <span>ES</span>
+            </h1>
+            <p className="search-mode-label">
+              {copy.searchTitle}
+              {daily?.difficulty && (
+                <> · {copy.difficultyDescriptions[daily.difficulty]}</>
+              )}
+            </p>
+          </header>
 
-      <section className="start-reunion">
+          <HeroScene
+            characters={preferences.characters}
+            reducedMotion={preferences.reducedMotion}
+          />
+
+          <div className="hero-copy-block">
+            <p className="start-tagline">{copy.objective}</p>
+            <p className="start-subhook">{copy.searchIntro}</p>
+          </div>
+
+          {!ready && !error && (
+            <p role="status" className="start-status">
+              {copy.loading}
+            </p>
+          )}
+          {error && (
+            <div className="start-error">
+              <p role="alert">{error}</p>
+              <button type="button" onClick={onRetry}>
+                {copy.retry}
+              </button>
+            </div>
+          )}
+
+          {ready && (
+            <div className="start-cta-block">
+              <div className="start-actions">
+                <button
+                  type="button"
+                  className="primary play-cta"
+                  disabled={starting || !daily}
+                  onClick={onStart}
+                >
+                  <span className="play-cta-title">{copy.startRanked}</span>
+                  <span className="play-cta-sub">
+                    {copy.play} · {copy.statTimeLimitValue}
+                  </span>
+                </button>
+                <CharacterPicker
+                  characters={preferences.characters}
+                  select={preferences.selectCharacter}
+                />
+              </div>
+              <p className="muted small start-rules">
+                {copy.clockHint} {copy.rankedRules}
+              </p>
+            </div>
+          )}
+        </section>
+
+        <section className="start-meta-strip" aria-label={copy.statTimeLimitLabel}>
+          <span className="meta-pill">
+            <strong>{copy.statTimeLimitValue}</strong> {copy.statTimeLimitLabel}
+          </span>
+          <span className="meta-pill">
+            <strong>{copy.statImprintValue}</strong> {copy.statImprintLabel}
+          </span>
+          {hasTodayStats && (
+            <span className="meta-pill accent">
+              <strong>{preview.total}</strong> {copy.statVerifiedReunions} ·{' '}
+              <strong>{copy.duration(preview.todayAvgCompletionMs!)}</strong>{' '}
+              {copy.statAvgClearTime}
+            </span>
+          )}
+        </section>
+      </div>
+
+      <aside className="start-reunion-column">
         <CommunitySignal
           open={onOpenReunion}
           onDay={onDay}
           onPreview={setPreview}
         />
-      </section>
+      </aside>
     </main>
   );
 }

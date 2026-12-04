@@ -146,7 +146,12 @@ Echo cost: ${result.effectiveEchoCost} · Collisions: ${result.collisions}`;
   reunionProgressLabel: 'The Reunion unlock progress',
   reunionPointsProgress: (points: number, target: number) =>
     `Community progress: ${points} / ${target}`,
+  reunionPointsRemaining: (remaining: number) =>
+    `${counted(remaining, 'point', 'points')} left to unlock the 5-member family maze.`,
   reunionUnlockHint: 'Complete daily challenges to help unlock the family maze.',
+  reunionContribInvite: 'Finish today’s ranked run to contribute +1 pt.',
+  reunionLockedBadge: 'Locked',
+  reunionUnlockedBadge: 'Open now',
   yourContribution: (points: number) =>
     `Your contribution: ${counted(points, 'point', 'points')}`,
   echoProgress: (total: number, target: number, days: number) =>

@@ -362,6 +362,25 @@ export function GameScreen({
         <div className="game-tools">
           <CommunityDialog
             label={copy.settings}
+            buttonClassName="header-tool-btn"
+            compactLabel
+            icon={
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <circle
+                  cx="12"
+                  cy="12"
+                  r="3.2"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                />
+                <path
+                  d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08A1.65 1.65 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            }
             onOpenChange={handleDialogOpenChange}
           >
             <div className="preferences">
@@ -397,6 +416,7 @@ export function GameScreen({
           </CommunityDialog>
           {session?.run.mode === 'ranked' && snapshot.phase === 'playing' && (
             <EndRankedAttempt
+              compact
               session={session}
               onOpenChange={handleDialogOpenChange}
             />
@@ -412,8 +432,23 @@ export function GameScreen({
           {(!activeSession ||
             (session?.run.mode === 'practice' &&
               snapshot.phase === 'playing')) && (
-            <button onClick={restart}>
-              {session ? copy.endAttempt : copy.reset}
+            <button
+              className="header-tool-btn end-tool-btn"
+              aria-label={session ? copy.endAttempt : copy.reset}
+              onClick={restart}
+            >
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path
+                  d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              <span className="tool-label-short">
+                {session ? copy.endAttempt : copy.reset}
+              </span>
             </button>
           )}
         </div>
@@ -638,9 +673,6 @@ export function GameScreen({
             {resolvedExtraControl ? (
               <div className="community-echo-slot">
                 {resolvedExtraControl}
-                <span className="community-echo-caption">
-                  {copy.communityEchoCaption}
-                </span>
               </div>
             ) : (
               <div className="community-echo-slot empty" aria-hidden="true" />

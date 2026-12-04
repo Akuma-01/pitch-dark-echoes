@@ -53,6 +53,8 @@ export class GameCanvas {
   private imprintCacheCount = -1;
   private readonly imprintCanvas: HTMLCanvasElement | null;
   private readonly imprintContext: CanvasRenderingContext2D | null;
+  private floorDots: Path2D | null = null;
+  private muted = '';
   private ringOpacity = 0;
   private ringWidth = 0;
   private discoveredMembers: readonly ReunionDiscovery[] = [];
@@ -117,8 +119,26 @@ export class GameCanvas {
     this.permanentWallColors = wallFadeColors(color('imprint'), this.phosphor);
     this.mirror = color('mirror');
     this.highlight = color('text');
+    this.muted = color('muted') || this.highlight;
     this.ringOpacity = Number(color('echo-ring-opacity'));
     this.ringWidth = Number(color('echo-ring-width'));
+    if (this.size > 0 && typeof Path2D !== 'undefined') {
+      const margin = this.size * 0.045;
+      const cell = (this.size - 2 * margin) / this.maze.width;
+      const dot = Math.max(1.6, Math.min(3.2, cell * 0.075));
+      const half = dot * 0.5;
+      const parts: string[] = [];
+      for (let y = 0; y < this.maze.height; y++) {
+        const cy = (margin + (y + 0.5) * cell).toFixed(1);
+        for (let x = 0; x < this.maze.width; x++) {
+          const cx = (margin + (x + 0.5) * cell - half).toFixed(1);
+          parts.push(`M${cx} ${cy}l${half.toFixed(1)} -${half.toFixed(1)}l${half.toFixed(1)} ${half.toFixed(1)}l-${half.toFixed(1)} ${half.toFixed(1)}z`);
+        }
+      }
+      this.floorDots = new Path2D(parts.join(''));
+    } else {
+      this.floorDots = null;
+    }
   }
   dispose(): void {
     this.visuals.clear();
@@ -144,6 +164,12 @@ export class GameCanvas {
     const cell = (size - 2 * margin) / maze.width;
     context.fillStyle = this.panel;
     context.fillRect(0, 0, size, size);
+    if (this.floorDots) {
+      context.fillStyle = this.muted;
+      context.globalAlpha = 0.14;
+      context.fill(this.floorDots);
+      context.globalAlpha = 1;
+    }
     if (this.previousImprints !== snapshot.imprints) {
       this.previousImprints = snapshot.imprints;
       this.imprintTimes.fill(Infinity);
@@ -222,17 +248,23 @@ export class GameCanvas {
         const pulse = this.visuals.rings.at(i).pulse!;
         if (!isExpanding(pulse, now, this.rules.expansionMs)) continue;
         const progress = (now - pulse.startedAtMs) / this.rules.expansionMs;
+        const radius = progress * cell * this.rules.sonarRangeCells;
+        const cx = margin + (pulse.origin.x + 0.5) * cell;
+        const cy = margin + (pulse.origin.y + 0.5) * cell;
+        context.strokeStyle = this.phosphor;
         context.globalAlpha = (1 - progress) * this.ringOpacity;
         context.lineWidth = this.ringWidth;
         context.beginPath();
-        context.arc(
-          margin + (pulse.origin.x + 0.5) * cell,
-          margin + (pulse.origin.y + 0.5) * cell,
-          progress * cell * this.rules.sonarRangeCells,
-          0,
-          Math.PI * 2
-        );
+        context.arc(cx, cy, radius, 0, Math.PI * 2);
         context.stroke();
+        if (radius > 2) {
+          context.strokeStyle = this.highlight;
+          context.globalAlpha = (1 - progress) * this.ringOpacity * 0.65;
+          context.lineWidth = Math.max(0.8, this.ringWidth * 0.45);
+          context.beginPath();
+          context.arc(cx, cy, radius - 0.7, 0, Math.PI * 2);
+          context.stroke();
+        }
       }
       context.restore();
     }
@@ -390,9 +422,21 @@ export class GameCanvas {
     const partnerBlink = !reducedMotion && (now + 1700) % 4100 < 130;
     let overlapsDiscovered = false;
     if (!this.hideExitPartner) {
+      const px = exitX + spacing;
+      context.save();
+      context.fillStyle = this.amber;
+      context.globalAlpha = 0.08 + together * 0.08;
+      context.beginPath();
+      context.arc(px, exitY, cell * 0.85, 0, Math.PI * 2);
+      context.fill();
+      context.globalAlpha = 0.14 + together * 0.08;
+      context.beginPath();
+      context.arc(px, exitY, cell * 0.5, 0, Math.PI * 2);
+      context.fill();
+      context.restore();
       this.figures.draw(
         context,
-        exitX + spacing,
+        px,
         exitY,
         scale,
         this.amber,
@@ -432,9 +476,21 @@ export class GameCanvas {
       }
     }
     const playerShift = overlapsDiscovered ? cell * 0.16 : spacing;
+    const playerDrawX = x - playerShift;
+    context.save();
+    context.fillStyle = this.phosphor;
+    context.globalAlpha = 0.08;
+    context.beginPath();
+    context.arc(playerDrawX, y, cell * 0.85, 0, Math.PI * 2);
+    context.fill();
+    context.globalAlpha = 0.14;
+    context.beginPath();
+    context.arc(playerDrawX, y, cell * 0.5, 0, Math.PI * 2);
+    context.fill();
+    context.restore();
     this.figures.draw(
       context,
-      x - playerShift,
+      playerDrawX,
       y,
       scale,
       this.phosphor,

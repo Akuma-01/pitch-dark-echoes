@@ -54,6 +54,11 @@ export function usePreferences() {
     return () => media.removeEventListener('change', change);
   }, []);
   const reducedMotion = motionOverride ?? systemMotion;
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.reducedMotion = String(reducedMotion);
+    }
+  }, [reducedMotion]);
   return {
     characters,
     selectCharacter,

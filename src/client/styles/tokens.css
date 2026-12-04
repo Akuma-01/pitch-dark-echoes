@@ -1,38 +1,59 @@
 :root {
   color-scheme: dark;
-  --ink: #080f12;
-  --panel: #122126;
-  --text: #e3f0ec;
-  --muted: #a7bebb;
-  --phosphor: #75e3e1;
-  --imprint: #689e9a;
-  --amber: #f3c477;
-  --community: #9ad8ad;
-  --mirror: #b8cddf;
-  --pd-bg-canvas: #0b0a14;
-  --pd-bg-surface: #151226;
-  --pd-bg-elevated: #201b3a;
-  --pd-border-subtle: rgba(167, 155, 224, 0.22);
-  --pd-border-active: rgba(94, 242, 200, 0.72);
-  --pd-sonar: #5ef2c8;
-  --pd-sonar-soft: rgba(94, 242, 200, 0.14);
+  --ink: #0a0814;
+  --panel: #161129;
+  --text: #f7f2ff;
+  --muted: #b8afd9;
+  --phosphor: #5cf2c8;
+  --imprint: #8a7de0;
+  --amber: #ffb347;
+  --community: #ff99d8;
+  --mirror: #ffa07a;
+
+  /* Atmospheric midnight-violet surface hierarchy & accents */
+  --pd-bg-canvas: #0a0814;
+  --pd-bg-surface: #161129;
+  --pd-bg-plum: #1b1436;
+  --pd-bg-elevated: #231c42;
+  --pd-bg-hero: linear-gradient(155deg, #211848 0%, #15102d 52%, #0c091a 100%);
+  --pd-ambient-radial:
+    radial-gradient(circle at 14% 12%, rgba(255, 119, 200, 0.16), transparent 46%),
+    radial-gradient(circle at 86% 14%, rgba(92, 242, 200, 0.14), transparent 44%),
+    radial-gradient(circle at 50% 94%, rgba(255, 179, 71, 0.1), transparent 52%);
+
+  --pd-border-subtle: rgba(184, 175, 217, 0.22);
+  --pd-border-glow: rgba(92, 242, 200, 0.45);
+  --pd-border-active: rgba(92, 242, 200, 0.8);
+  --pd-border-community: rgba(255, 153, 216, 0.5);
+
+  --pd-sonar: #5cf2c8;
+  --pd-sonar-soft: rgba(92, 242, 200, 0.14);
   --pd-wave-core: #fff6e6;
   --pd-lantern: #ffb347;
-  --pd-lantern-soft: rgba(255, 179, 71, 0.14);
-  --pd-community: #ff6ec7;
-  --pd-community-soft: rgba(255, 110, 199, 0.14);
+  --pd-lantern-soft: rgba(255, 179, 71, 0.16);
+  --pd-coral: #ff7e6b;
+  --pd-coral-soft: rgba(255, 126, 107, 0.16);
+  --pd-community: #ff99d8;
+  --pd-community-soft: rgba(255, 153, 216, 0.15);
   --pd-warning: #ff8c5a;
   --pd-danger: #ff6e6e;
-  --pd-text-primary: #f7f4ff;
-  --pd-text-muted: #aba3cc;
-  --pd-text-dim: #736b96;
-  --pd-glass: rgba(21, 18, 38, 0.84);
+
+  --pd-text-primary: #f7f2ff;
+  --pd-text-muted: #b8afd9;
+  --pd-text-dim: #7c73a3;
+  --pd-glass: rgba(22, 17, 41, 0.88);
+  --pd-cta-bg: linear-gradient(135deg, #5cf2c8 0%, #83f6da 52%, #ffb347 100%);
+  --pd-cta-shadow:
+    0 10px 26px rgba(92, 242, 200, 0.24),
+    0 3px 12px rgba(255, 119, 200, 0.16);
+
   --pd-radius-sm: 8px;
   --pd-radius-md: 14px;
   --pd-radius-lg: 20px;
   --pd-radius-pill: 999px;
-  --display: 'Trebuchet MS', sans-serif;
-  --ui: Verdana, sans-serif;
+
+  --display: 'Trebuchet MS', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+  --ui: 'Segoe UI', 'Avenir Next', system-ui, -apple-system, sans-serif;
   --text-xs: 0.75rem;
   --text-sm: 0.875rem;
   --text-base: 1rem;
@@ -47,13 +68,18 @@
   --s8: 32px;
   --control: 44px;
   --direction: 48px;
-  --radius: 4px;
-  --screen-radius: 8px;
+  --radius: 10px;
+  --screen-radius: 16px;
   --line: 1px;
   --focus: 2px;
   --feedback-duration: 120ms;
   --transition-duration: 240ms;
   --ease: cubic-bezier(0.2, 0, 0, 1);
-  --echo-ring-opacity: 0.45;
-  --echo-ring-width: 1.5;
+  --echo-ring-opacity: 0.56;
+  --echo-ring-width: 1.85;
+}
+
+[data-reduced-motion='true'] {
+  --feedback-duration: 0ms;
+  --transition-duration: 0ms;
 }

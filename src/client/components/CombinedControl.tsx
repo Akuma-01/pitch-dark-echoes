@@ -10,7 +10,7 @@ import {
 type ChevronMask = { n: boolean; e: boolean; s: boolean; w: boolean };
 const EMPTY_MASK: ChevronMask = { n: false, e: false, s: false, w: false };
 const HINT_STORAGE_KEY = 'pitch-dark:combined-hint-dismissed';
-const HINT_DURATION_MS = 8000;
+const HINT_DURATION_MS = 4500;
 
 function readHintDismissed(): boolean {
   try {

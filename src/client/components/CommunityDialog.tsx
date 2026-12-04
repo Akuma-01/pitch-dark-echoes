@@ -6,6 +6,7 @@ export function CommunityDialog({
   buttonClassName,
   icon,
   hint,
+  compactLabel = false,
   onOpenChange,
   children,
 }: {
@@ -13,6 +14,7 @@ export function CommunityDialog({
   buttonClassName?: string | undefined;
   icon?: ReactNode | undefined;
   hint?: string | undefined;
+  compactLabel?: boolean | undefined;
   onOpenChange?: ((open: boolean) => void) | undefined;
   children: ReactNode;
 }) {
@@ -23,7 +25,8 @@ export function CommunityDialog({
       <button
         type="button"
         className={buttonClassName}
-        title={hint}
+        title={hint ?? label}
+        aria-label={compactLabel ? label : undefined}
         aria-haspopup="dialog"
         onClick={() => {
           onOpenChange?.(true);
@@ -31,7 +34,9 @@ export function CommunityDialog({
         }}
       >
         {icon}
-        <span>{label}</span>
+        <span className={compactLabel ? 'tool-label-wide' : undefined}>
+          {label}
+        </span>
       </button>
       <dialog
         ref={dialog}

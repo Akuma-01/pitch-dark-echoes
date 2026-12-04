@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CommunityDialog } from '../components/CommunityDialog';
+import { ProgressTrack, ReunionMazeTeaser } from '../components/ProgressTrack';
 import type { ReactNode } from 'react';
 import { copy } from '../../shared/copy';
 import type {
@@ -67,8 +68,10 @@ export function CommunitySignal({
   onDay,
   onPreview,
   inDialog = false,
+  compact = false,
 }: {
   inDialog?: boolean;
+  compact?: boolean;
   onDay?: (date: string) => void;
   onPreview?: (data: CommunityPreview) => void;
   open?: (roundId?: string) => void;
@@ -87,7 +90,7 @@ export function CommunitySignal({
   }, [onPreview, data]);
   if (!data)
     return (
-      <p role="status">
+      <p role="status" className="community-loading">
         {error ? (
           <button onClick={retry}>{copy.retryCommunity}</button>
         ) : (
@@ -96,56 +99,135 @@ export function CommunitySignal({
       </p>
     );
   const summary = data.reunionSummary;
+  const remaining = Math.max(0, data.target - data.points);
+
+  if (compact) {
+    return (
+      <section className="community-panel compact">
+        <div className="reunion-compact-head">
+          <span className="reunion-compact-title">{copy.reunionTitle}</span>
+          <span className="reunion-compact-pts">
+            {data.points} / {data.target}
+          </span>
+        </div>
+        <ProgressTrack
+          compact
+          unlocked={data.unlocked}
+          label={copy.reunionProgressLabel}
+          value={data.points}
+          max={data.target}
+        />
+        <p className="muted small">
+          {data.unlocked
+            ? copy.reunionOpen
+            : copy.reunionPointsRemaining(remaining)}
+        </p>
+      </section>
+    );
+  }
+
   return (
-    <section className="community-panel">
-      {!inDialog && <h2>{copy.reunionTitle}</h2>}
-      <p className="muted small">{copy.reunionTagline}</p>
-      <SignalGauge
-        role="progressbar"
+    <section
+      className={
+        inDialog
+          ? 'community-panel'
+          : 'community-panel reunion-quest-card'
+      }
+      data-unlocked={data.unlocked ? 'true' : undefined}
+    >
+      <div className="reunion-quest-header">
+        <ReunionMazeTeaser
+          unlocked={data.unlocked}
+          points={data.points}
+          target={data.target}
+        />
+        <div className="reunion-quest-heading">
+          <div className="reunion-title-row">
+            {!inDialog && <h2>{copy.reunionTitle}</h2>}
+            <span
+              className={
+                data.unlocked ? 'status-badge open' : 'status-badge locked'
+              }
+            >
+              {data.unlocked
+                ? copy.reunionUnlockedBadge
+                : `${data.points} / ${data.target}`}
+            </span>
+          </div>
+          <p className="reunion-quest-subtitle">
+            {data.unlocked
+              ? copy.reunionOpen
+              : copy.reunionPointsRemaining(remaining)}
+          </p>
+          <p className="muted small">{copy.reunionTagline}</p>
+        </div>
+      </div>
+
+      <ProgressTrack
+        unlocked={data.unlocked}
         label={copy.reunionProgressLabel}
-        value={Math.min(data.points, data.target)}
+        value={data.points}
         max={data.target}
       />
-      <p>{copy.reunionPointsProgress(data.points, data.target)}</p>
-      {!data.unlocked && (
-        <p className="muted small">{copy.reunionUnlockHint}</p>
-      )}
-      {data.ownPoints !== undefined && data.ownPoints > 0 && (
-        <p className="muted small">{copy.yourContribution(data.ownPoints)}</p>
-      )}
-      <p className="muted small">
-        {copy.echoProgress(data.total, data.target, data.daysPlayed)}
-      </p>
-      <p>
+
+      <div className="reunion-meta-chips">
+        <span className="sr-only">
+          {copy.reunionPointsProgress(data.points, data.target)}
+        </span>
+        {data.ownPoints !== undefined && data.ownPoints > 0 ? (
+          <span className="reunion-chip accent">
+            {copy.yourContribution(data.ownPoints)}
+          </span>
+        ) : (
+          <span className="reunion-chip">{copy.reunionContribInvite}</span>
+        )}
+        <span className="reunion-chip">
+          {copy.echoProgress(data.total, data.target, data.daysPlayed)}
+        </span>
+      </div>
+
+      <p className="muted small reunion-day-note">
         {data.fallback && <strong>{copy.latest} · </strong>}
         {data.completions
           ? copy.daySignal(data.date, data.completions, data.discoveries)
           : copy.silentDay(data.date)}
       </p>
-      {data.unlocked && (
-        <>
-          {summary && (
-            <p className="small">
-              {copy.familyFound(summary.familyFound, summary.totalMembers)} ·{' '}
-              {copy.communityExplorers(summary.explorersCount)} ·{' '}
-              {copy.mazeDiscovered(summary.mazeDiscoveredPercent)}
-            </p>
-          )}
-          {open ? (
-            <button onClick={() => open(data.activeReunionId)}>
-              {copy.enterReunion}
-            </button>
-          ) : (
-            <p>{copy.reunionOpen}</p>
-          )}
-        </>
-      )}
-      {!data.unlocked && data.lastCompletedReunionId && open && (
-        <button onClick={() => open(data.lastCompletedReunionId)}>
-          {copy.viewReunionSummary}
+
+      <div className="reunion-quest-actions">
+        {data.unlocked && (
+          <>
+            {summary && (
+              <p className="small reunion-live-summary">
+                {copy.familyFound(summary.familyFound, summary.totalMembers)} ·{' '}
+                {copy.communityExplorers(summary.explorersCount)} ·{' '}
+                {copy.mazeDiscovered(summary.mazeDiscoveredPercent)}
+              </p>
+            )}
+            {open ? (
+              <button
+                type="button"
+                className="primary reunion-enter-btn"
+                onClick={() => open(data.activeReunionId)}
+              >
+                {copy.enterReunion}
+              </button>
+            ) : (
+              <p>{copy.reunionOpen}</p>
+            )}
+          </>
+        )}
+        {!data.unlocked && data.lastCompletedReunionId && open && (
+          <button
+            type="button"
+            onClick={() => open(data.lastCompletedReunionId)}
+          >
+            {copy.viewReunionSummary}
+          </button>
+        )}
+        <button type="button" className="refresh-signal-btn" onClick={retry}>
+          {copy.refresh}
         </button>
-      )}
-      <button onClick={retry}>{copy.refresh}</button>
+      </div>
     </section>
   );
 }

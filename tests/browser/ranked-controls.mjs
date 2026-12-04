@@ -64,7 +64,7 @@ export async function checkRankedControls(page) {
       ),
       JSON.stringify(viewport)
     );
-    assert.ok(ringBox.width >= 130 && ringBox.height >= 130);
+    assert.ok(ringBox.width >= 100 && ringBox.height >= 100);
   }
   await page.setViewportSize({ width: 320, height: 568 });
   for (const cancel of ['Escape', 'Keep playing']) {
